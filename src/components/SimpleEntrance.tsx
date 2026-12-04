@@ -3,8 +3,8 @@ import { GraduationCap, Eye, EyeOff } from "lucide-react";
 
 // Shared entrance code, not a user password or security boundary.
 // Never reuse this code for API access or premium entitlements.
-const entranceKey = "MDI-6B89DF490C40E764B3ED";
-export const entranceStorageKey = "mdi.entrance.v1";
+const entranceKey = "KXM@8vU3";
+export const entranceStorageKey = "mdi.entrance.v2";
 export function readEntranceName():string {
   try {
     const data=JSON.parse(window.localStorage.getItem(entranceStorageKey)||"null");
@@ -19,7 +19,7 @@ export default function SimpleEntrance({onEnter}:{onEnter:(name:string)=>void}) 
   function enter(){
     const clean=name.trim().replace(/\s+/g," ").slice(0,80);
     if(clean.length<2){setError("Informe seu nome.");return;}
-    if(key.trim().toUpperCase()!==entranceKey){setError("Confira a chave de acesso recebida na área de membros.");return;}
+    if(key!==entranceKey){setError("Confira a chave de acesso recebida na área de membros.");return;}
     try{window.localStorage.setItem(entranceStorageKey,JSON.stringify({name:clean}));}catch{/* usable in this session */}
     setKey("");setError("");onEnter(clean);
   }
