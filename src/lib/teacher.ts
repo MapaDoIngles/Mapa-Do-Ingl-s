@@ -1,0 +1,26 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const input = z.object({
+  access: z.string().max(256),
+  profile: z.array(z.string().max(100)).length(4),
+  messages: z.array(z.object({role: z.enum(["user","assistant"]), content: z.string().min(1).max(5000)})).min(1).max(16)
+});
+
+export const askTeacher = createServerFn({method:"POST"}).inputValidator(input).handler(async ({data}): Promise<{answer?: string; error?: string}> => {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || !process.env.TEACHER_ACCESS_KEY) return {error:"A conexão com o professor ainda aguarda configuração."};
+  if (data.access !== process.env.TEACHER_ACCESS_KEY) return {error:"Confira a chave de acesso ao professor."};
+  const instruction = "Você é o professor do Mapa do Inglês. Explique em português com exemplos em inglês. Adapte a aula ao nível, objetivo, tempo e dificuldade informados. Responda diretamente às dúvidas livres, corrija a frase inteira, aceite variantes válidas e explique o erro mais importante. Após uma dúvida lateral retome o exercício pendente. Uma pergunta por vez. Não invente conteúdo de mapas. Perfil do aluno: " + JSON.stringify(data.profile);
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method:"POST", signal:AbortSignal.timeout(45000),
+      headers:{Authorization:"Bearer " + key,"Content-Type":"application/json"},
+      body:JSON.stringify({model:process.env.OPENAI_MODEL || "gpt-4o-mini", messages:[{role:"system",content:instruction}, ...data.messages], max_completion_tokens:650})
+    });
+    if (!response.ok) throw new Error();
+    const answer = (await response.json()).choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) throw new Error();
+    return {answer};
+  } catch {return {error:"O serviço de IA está indisponível. Tente novamente."};}
+});
