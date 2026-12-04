@@ -241,3 +241,10 @@
   .notebook-brand strong{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.notebook-card{transition:none}}
+
+/* Hide the floating Lovable editor badge globally, including mobile and login. */
+#lovable-badge {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
