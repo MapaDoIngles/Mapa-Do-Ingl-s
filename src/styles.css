@@ -161,7 +161,7 @@
 
 
 /* Notebook dashboard: the established forest-green, cream and gold identity. */
-.atlas {
+.atlas, .voice-settings-dialog {
   --notebook-ink: oklch(0.28 0.045 190);
   --notebook-green: oklch(0.38 0.055 181);
   --notebook-green-dark: oklch(0.29 0.045 190);
@@ -172,6 +172,9 @@
   --notebook-muted: oklch(0.47 0.026 177);
   --notebook-tile: oklch(0.94 0.035 130);
   --notebook-white: oklch(0.998 0.002 90);
+}
+.voice-settings-dialog {font-family:Inter,system-ui,sans-serif;}
+.atlas {
   min-height:100dvh;color:var(--notebook-ink);font-family:Inter,system-ui,sans-serif;
   background:var(--notebook-paper);padding-bottom:68px;
 }
