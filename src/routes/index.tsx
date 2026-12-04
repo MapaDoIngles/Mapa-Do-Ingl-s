@@ -7,7 +7,6 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 const SpeechPractice = lazy(() => import("../components/SpeechPractice"));
 const CommandsPage = lazy(() => import("../components/CommandsPage"));
 const UsageGuide = lazy(() => import("../components/UsageGuide"));
-const LoginPreview = lazy(() => import("../components/StudentAccessPreview").then(m=>({default:m.StudentAccessPreview})));
 import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -81,12 +80,6 @@ function ProgressiveItems({ count, batch = 12, className, renderItem }: { count:
 }
 
 function Study() {
-  const [preview,setPreview] = useState(false);
-  useEffect(()=>{setPreview(new URLSearchParams(window.location.search).get("preview")==="login");},[]);
-  if(preview)return <Suspense fallback={<main className="atlas p-5">Carregando prévia…</main>}><LoginPreview/></Suspense>;
-  return <StudyContent/>;
-}
-function StudyContent() {
   const [section, open] = useState("");
   const [answers, answer] = useState<string[]>([]);
   const [draft, write] = useState("");
