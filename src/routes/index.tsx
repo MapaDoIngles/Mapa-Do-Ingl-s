@@ -215,7 +215,7 @@ function Study() {
             <ArrowLeft size={18}/>
           </button>
           <div className="min-w-0">
-            <h1 className="font-display text-base font-extrabold leading-tight">Alex, seu professor</h1>
+            <h1 className="font-display text-base font-extrabold leading-tight">Alfred, seu professor</h1>
             <p className="text-[11px] leading-relaxed" style={{color:"var(--notebook-gold)"}}>Vamos nos conhecer primeiro</p>
           </div>
           <div className="ml-auto"><VoiceSettings/></div>
@@ -995,7 +995,7 @@ function Study() {
   }
   if (chatActive) {
     const greetings = [
-      "Oi! Que bom te ver por aqui. Bora praticar um pouco?",
+      "Oi! Eu sou Alfred, seu professor de inglês. Que bom te ver por aqui. Bora praticar um pouco?",
       answers[0]==="Estou começando" ? "Como você está começando, vou traduzir tudo e usar frases bem curtas." :
         answers[0]==="Entendo, mas não falo" ? "Vamos praticar frases simples para você ganhar confiança na hora de falar." :
         "Vou adaptar as perguntas ao seu nível e ajudar você a falar com mais naturalidade.",
@@ -1012,7 +1012,7 @@ function Study() {
       <header className="shrink-0 text-white shadow-md" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
         <div className="mx-auto flex min-h-14 max-w-[900px] items-center gap-2 px-3 py-2">
           <button type="button" aria-label="Voltar ao início" onClick={()=>navigate("")} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
-          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Alex, seu professor</h1><p className="text-[10px] leading-tight sm:text-xs" style={{color:"var(--notebook-gold)"}}>Explica em português, corrige com jeito</p></div>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Alfred, seu professor</h1><p className="text-[10px] leading-tight sm:text-xs" style={{color:"var(--notebook-gold)"}}>Explica em português, corrige com jeito</p></div>
           <button type="button" disabled={pending} onClick={()=>{answer([]);resetChat();}} className="shrink-0 rounded-full bg-white px-3 py-2 text-[11px] font-semibold" style={{color:"var(--notebook-ink)"}}>Editar meu perfil</button>
           <VoiceSettings className="grid size-9 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10" size={16}/>
           <button type="button" aria-label="Nova conversa" disabled={pending} onClick={resetChat} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><RotateCcw size={16}/></button>
@@ -1024,7 +1024,7 @@ function Study() {
           {introVisible===4 && messages.length===0 && !pending && <div className="flex flex-wrap gap-2">{suggestions.map(topic=><button key={topic} type="button" onClick={()=>void send(topic)} className="rounded-full px-3 py-2 text-left text-xs font-semibold" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>{topic}</button>)}</div>}
           {messages.flatMap((message,i)=>message.role==="user"?[bubble(message.content,true,"user"+i)]:splitReply(message.content).slice(0,i===messages.length-1?replyVisible:undefined).map((part,j)=>bubble(part,false,"reply"+i+"-"+j)))}
           {pendingText && bubble(pendingText,true,"pending-user")}
-          {typing && <div role="status" aria-label="Alex está digitando" className="flex w-fit items-center gap-1.5 self-start rounded-2xl bg-white px-4 py-4 shadow-sm">{[0,1,2].map(i=><span key={i} className="size-2 rounded-full motion-safe:animate-bounce" style={{background:"var(--notebook-muted)",animationDelay:i*150+"ms"}}/>)}</div>}
+          {typing && <div role="status" aria-label="Alfred está digitando" className="flex w-fit items-center gap-1.5 self-start rounded-2xl bg-white px-4 py-4 shadow-sm">{[0,1,2].map(i=><span key={i} className="size-2 rounded-full motion-safe:animate-bounce" style={{background:"var(--notebook-muted)",animationDelay:i*150+"ms"}}/>)}</div>}
           {error && <p role="alert" className="rounded-xl border bg-white p-3 text-xs">{error}</p>}
         </div>
       </div>
