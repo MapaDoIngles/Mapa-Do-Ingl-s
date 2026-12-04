@@ -1,0 +1,109 @@
+import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Check, Headphones, Play, Smartphone, Volume2, X } from "lucide-react";
+
+type Language = "en" | "pt";
+type Preferences = { en: string; pt: string; pace: "normal" | "calm" };
+const storageKey = "mdi-voice-preferences-v1";
+const defaults: Preferences = {en:"",pt:"",pace:"normal"};
+let inMemory: Preferences = {...defaults};
+export function getVoicePreferences(): Preferences {
+  if(typeof window==="undefined")return {...defaults};
+  try{
+    const raw=window.localStorage.getItem(storageKey);
+    if(raw){
+      const p=JSON.parse(raw);
+      inMemory={en:typeof p.en==="string"?p.en:"",pt:typeof p.pt==="string"?p.pt:"",pace:p.pace==="calm"?"calm":"normal"};
+    }
+  }catch{/* settings still work in this session */}
+  return {...inMemory};
+}
+function saveVoicePreferences(p:Preferences){
+  inMemory={...p};
+  try{window.localStorage.setItem(storageKey,JSON.stringify(p));}catch{/* storage may be blocked */}
+}
+function availableVoices():SpeechSynthesisVoice[]{
+  try{return typeof window==="undefined"?[]:window.speechSynthesis?.getVoices()??[];}catch{return [];}
+}
+function languageVoices(voices:SpeechSynthesisVoice[],lang:Language){
+  const preferred=lang==="en"?"en-us":"pt-br";
+  const score=(v:SpeechSynthesisVoice)=>(v.lang.toLowerCase().replace(/_/g,"-")===preferred?100:0)+(/natural|neural|premium|enhanced/i.test(v.name)?20:0)+(v.default?5:0)+(v.localService?1:0);
+  return voices.filter(v=>v.lang.toLowerCase().startsWith(lang)).sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));
+}
+export function stopVoice(){try{if(typeof window!=="undefined")window.speechSynthesis?.cancel();}catch{/* browser audio is optional */}}
+export function playConfiguredVoice(text:string,lang:Language="en",rate=1,onError?:(message:string)=>void,override?:string){
+  try{
+    if(typeof window==="undefined"||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")throw Error();
+    const p=getVoicePreferences(), options=languageVoices(availableVoices(),lang);
+    const id=override===undefined?p[lang]:override;
+    const voice=options.find(v=>v.voiceURI===id)||options[0];
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=voice?.lang||(lang==="en"?"en-US":"pt-BR");
+    if(voice)u.voice=voice;
+    u.rate=rate*(p.pace==="calm"?.85:1);
+    u.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")onError?.("Não foi possível reproduzir esta voz. Experimente outra voz do aparelho.");};
+    stopVoice();window.speechSynthesis.speak(u);
+  }catch{onError?.("O áudio não está disponível neste navegador.");}
+}
+const green="var(--notebook-green)",dark="var(--notebook-green-dark)",muted="var(--notebook-muted)",tile="var(--notebook-tile)";
+const sample={en:"Hello! I am your English teacher. Let's practice together.",pt:"Olá! Vamos praticar inglês juntos, no seu ritmo."};
+export default function VoiceSettings({className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10",size=18}:{className?:string;size?:number}){
+  const [open,setOpen]=useState(false);
+  const [prefs,setPrefs]=useState<Preferences>(defaults);
+  const [voices,setVoices]=useState<SpeechSynthesisVoice[]>([]);
+  const [notice,setNotice]=useState("");
+  useEffect(()=>{
+    if(!open)return;
+    const refresh=()=>setVoices(availableVoices());
+    refresh();
+    let synth:SpeechSynthesis|undefined;
+    try{synth=window.speechSynthesis;synth?.addEventListener?.("voiceschanged",refresh);}catch{/* optional */}
+    const timer=window.setInterval(refresh,700);
+    return()=>{window.clearInterval(timer);synth?.removeEventListener?.("voiceschanged",refresh);};
+  },[open]);
+  function toggle(next:boolean){if(next){stopVoice();setPrefs(getVoicePreferences());setNotice("");}else stopVoice();setOpen(next);}
+  function change(p:Preferences){setPrefs(p);saveVoicePreferences(p);setNotice("");}
+  function preview(lang:Language,id?:string){setNotice("");playConfiguredVoice(sample[lang],lang,1,setNotice,id);}
+  const selection=(active:boolean)=>({borderColor:active?green:"var(--notebook-line)",background:active?tile:"white"});
+  function voiceList(lang:Language,title:string){
+    const options=languageVoices(voices,lang);
+    const chosen=options.some(v=>v.voiceURI===prefs[lang])?prefs[lang]:"";
+    return <section className="space-y-2">
+      <h3 className="text-xs font-bold">{title}</h3>
+      <button type="button" aria-pressed={!chosen} onClick={()=>change({...prefs,[lang]:""})} className="flex w-full items-center justify-between gap-2 rounded-[13px] border px-3 py-2 text-left" style={selection(!chosen)}>
+        <span><strong className="block text-xs">Automática (recomendado)</strong><small className="block text-[10px] leading-snug" style={{color:muted}}>{options[0]?"O app usa a melhor voz disponível: "+options[0].name:"O navegador escolhe a voz quando disponível."}</small></span>{!chosen&&<Check size={15} style={{color:green}}/>}
+      </button>
+      {options.map(v=><div key={v.voiceURI} className="flex items-center gap-2 rounded-[13px] border p-1.5" style={selection(chosen===v.voiceURI)}>
+        <button type="button" aria-label={"Ouvir "+v.name} onClick={()=>preview(lang,v.voiceURI)} className="grid size-9 shrink-0 place-items-center rounded-full" style={{background:tile,color:dark}}><Play size={13} fill="currentColor"/></button>
+        <button type="button" aria-pressed={chosen===v.voiceURI} onClick={()=>change({...prefs,[lang]:v.voiceURI})} className="flex min-w-0 flex-1 items-center justify-between gap-2 py-1 text-left"><span className="min-w-0"><strong className="block break-words text-xs font-semibold">{v.name}</strong><small className="block text-[10px]" style={{color:muted}}>{v.lang} · {v.localService?"Local":"Online"}{/natural|neural|premium|enhanced/i.test(v.name)?" · Natural":""}</small></span>{chosen===v.voiceURI&&<Check size={15} className="shrink-0" style={{color:green}}/>}</button>
+      </div>)}
+      {!options.length&&<p className="text-[11px] leading-relaxed" style={{color:muted}}>Nenhuma voz listada ainda. As opções dependem do sistema e do navegador.</p>}
+    </section>;
+  }
+  return <Dialog.Root open={open} onOpenChange={toggle}>
+    <Dialog.Trigger asChild><button type="button" className={className} aria-label="Ajustes de voz do professor"><Volume2 size={size}/></button></Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[3px]"/>
+      <Dialog.Content className="fixed left-1/2 top-1/2 z-[61] flex max-h-[calc(100dvh-24px)] w-[calc(100%-32px)] max-w-[390px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[22px] bg-white outline-none" style={{color:"var(--notebook-ink)",boxShadow:"0 4px 0 var(--notebook-shadow),0 18px 50px rgba(0,0,0,.20)"}}>
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b p-4" style={{borderColor:"var(--notebook-line)"}}>
+          <div><p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{color:green}}>Ajustes</p><Dialog.Title className="font-display text-lg font-extrabold leading-tight">Voz do professor</Dialog.Title><Dialog.Description className="mt-1 text-xs" style={{color:muted}}>Vale para o treino de fala e os recursos de voz quando disponíveis.</Dialog.Description></div>
+          <Dialog.Close asChild><button type="button" aria-label="Fechar ajustes" className="grid size-9 shrink-0 place-items-center rounded-full" style={{background:tile}}><X size={17}/></button></Dialog.Close>
+        </header>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+          <div className="space-y-2">
+            <div aria-disabled="true" className="flex items-center gap-3 rounded-[18px] border p-3" style={{borderColor:"var(--notebook-line)"}}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:tile,color:green}}><Headphones size={19}/></span><span><strong className="block text-xs">Voz natural do Alex</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>Voz dedicada em preparação. Ainda não há gravação ou serviço conectado.</small></span>
+            </div>
+            <div className="flex items-center gap-3 rounded-[18px] border p-3" style={selection(true)}><span className="grid size-10 shrink-0 place-items-center rounded-full bg-white" style={{color:green}}><Smartphone size={19}/></span><span className="flex-1"><strong className="block text-xs">Voz do aparelho</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>Use as vozes disponíveis neste dispositivo. Algumas funcionam sem internet.</small></span><Check size={17} style={{color:green}}/></div>
+            <button type="button" onClick={()=>preview("en")} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full border text-xs font-semibold" style={{boxShadow:"0 2px 0 var(--notebook-shadow)"}}><Play size={13} fill="currentColor"/> Ouvir a voz selecionada</button>
+          </div>
+          <div className="border-t pt-3" style={{borderColor:"var(--notebook-line)"}}>{voiceList("en","🇺🇸 Voz do aparelho: inglês")}</div>
+          {voiceList("pt","🇧🇷 Voz do aparelho: português")}
+          <section><h3 className="mb-2 text-xs font-bold">Ritmo da fala</h3><div className="grid grid-cols-2 gap-2">{(["normal","calm"] as const).map(p=><button key={p} type="button" aria-pressed={prefs.pace===p} onClick={()=>change({...prefs,pace:p})} className="min-h-10 rounded-[13px] border text-xs font-semibold" style={selection(prefs.pace===p)}>{p==="normal"?"Normal":"Mais calmo"}</button>)}</div></section>
+          {notice&&<p role="status" className="text-xs" style={{color:muted}}>{notice}</p>}
+        </div>
+        <footer className="shrink-0 border-t p-4" style={{borderColor:"var(--notebook-line)"}}><Dialog.Close asChild><button type="button" className="min-h-11 w-full rounded-full text-sm font-bold text-white" style={{background:"linear-gradient(180deg,"+green+","+dark+")",boxShadow:"0 3px 0 "+dark}}>Pronto</button></Dialog.Close></footer>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}
