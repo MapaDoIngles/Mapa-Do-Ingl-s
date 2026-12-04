@@ -1,26 +1,48 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
+import type { Memory } from "./alfred/engine";
 
+const short = z.string().max(500);
+const exerciseSchema = z.object({
+  prompt: short,
+  accepted: z.array(short).max(64),
+  hint: short,
+  reason: short,
+});
+const state = z.object({
+  queue: z.array(exerciseSchema).max(10).optional(),
+  topic: short,
+  difficulty: z.number().int().min(0).max(2),
+  turn: z.number().int().nonnegative().max(10000000),
+  attempts: z.number().int().nonnegative(),
+  solved: z.number().int().nonnegative(),
+  seen: z.array(short).max(30),
+  errors: z.array(short).max(20),
+  task: exerciseSchema.nullable(),
+  dialog: z.array(short).max(8),
+  awaiting: short,
+  intent: short,
+});
 const input = z.object({
-  access: z.string().max(256),
   profile: z.array(z.string().max(100)).length(4),
-  messages: z.array(z.object({role: z.enum(["user","assistant"]), content: z.string().min(1).max(5000)})).min(1).max(16)
+  message: z.string().trim().min(1).max(5000),
+  state: state.optional(),
 });
-
-export const askTeacher = createServerFn({method:"POST"}).inputValidator(input).handler(async ({data}): Promise<{answer?: string; error?: string}> => {
-  const key = process.env["OPENAI_API_KEY"];
-  if (!key || !process.env["TEACHER_ACCESS_KEY"]) return {error:"A conexão com o professor ainda aguarda configuração."};
-  if (data.access !== process.env["TEACHER_ACCESS_KEY"]) return {error:"Confira a chave de acesso ao professor."};
-  const instruction = "Você é Alfred, o professor de inglês do Mapa do Inglês. Seu nome é Alfred. Explique em português com exemplos em inglês. Adapte a aula ao nível, objetivo, tempo e dificuldade informados. Responda diretamente às dúvidas livres, corrija a frase inteira, aceite variantes válidas e explique o erro mais importante. Após uma dúvida lateral retome o exercício pendente. Uma pergunta por vez. Não invente conteúdo de mapas. Perfil do aluno: " + JSON.stringify(data.profile);
-  try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method:"POST", signal:AbortSignal.timeout(45000),
-      headers:{Authorization:"Bearer " + key,"Content-Type":"application/json"},
-      body:JSON.stringify({model:process.env["OPENAI_MODEL"] || "gpt-4o-mini", messages:[{role:"system",content:instruction}, ...data.messages], max_completion_tokens:650})
-    });
-    if (!response.ok) throw new Error();
-    const answer = (await response.json()).choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) throw new Error();
-    return {answer};
-  } catch {return {error:"O serviço de IA está indisponível. Tente novamente."};}
-});
+const windows = new Map<string, { start: number; count: number }>();
+function allowed(client: string, now: number) {
+  const bucket = windows.get(client);
+  if (bucket && now - bucket.start < 60000) return ++bucket.count <= 40;
+  for (const [id, b] of windows) if (now - b.start >= 60000) windows.delete(id);
+  if (windows.size >= 4096) return false;
+  windows.set(client, { start: now, count: 1 });
+  return true;
+}
+export const askTeacher = createServerFn({ method: "POST" })
+  .inputValidator(input)
+  .handler(async ({ data }): Promise<{ answer?: string; state?: Memory; error?: string }> => {
+    if (!allowed(getRequestIP() || "local", Date.now()))
+      return { error: "Faça uma pequena pausa e tente novamente em um minuto." };
+    const { teacherProvider } = await import("./alfred/provider.server");
+    return teacherProvider(process.env).reply(data.message, data.profile, data.state);
+  });

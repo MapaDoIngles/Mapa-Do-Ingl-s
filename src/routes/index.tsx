@@ -1,5 +1,6 @@
 import SimpleEntrance, { readEntranceName, entranceStorageKey } from "../components/SimpleEntrance";
 import VoiceSettings, { playConfiguredVoice } from "../components/VoiceSettings";
+import type { Memory } from "../lib/alfred/engine";
 import { askTeacher } from "../lib/teacher";
 import * as Dialog from "@radix-ui/react-dialog";
 import { createFileRoute } from "@tanstack/react-router";
@@ -110,9 +111,18 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
     try { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); } catch { /* Audio may be unavailable on desktop. */ }
   }
   function listen(rate: number) {
-    playConfiguredVoice(cards[card]![0],"en",rate,notify);
+    playConfiguredVoice(cards[card]![0]!,"en",rate,notify);
   }
-  const [access, setAccess] = useState("");
+  const [memory, setMemory] = useState<Memory>();
+  const chatKey = "mdi.alfred.v1." + studentName;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(chatKey) || "null");
+      if (saved?.state && Array.isArray(saved.messages)) {
+        setMemory(saved.state); setMessages(saved.messages); setIntroVisible(4);
+      }
+    } catch { /* Private mode also supports an in-memory conversation. */ }
+  }, [chatKey]);
   const [messages, setMessages] = useState<Array<{role:"assistant"|"user";content:string}>>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -126,14 +136,15 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
   async function send(value = draft) {
     const content = value.trim();
     if (!content || pending) return;
-    if (!access.trim()) {write(content);setChatMenu(true);setError("Informe sua chave de acesso para conversar com o professor.");return;}
     setIntroVisible(4);setPendingText(content);
     const history = [...messages, {role:"user" as const, content}];
     setPending(true);
     setError("");
     try {
-      const result = await askTeacher({data:{access, profile:answers, messages:history.slice(-16)}});
+      const result = await askTeacher({data:{profile:answers, message:content, ...(memory ? {state:memory} : {})}});
       if (result.answer) {
+        setMemory(result.state);
+        try { localStorage.setItem(chatKey, JSON.stringify({state:result.state,messages:[...history,{role:"assistant",content:result.answer}].slice(-32)})); } catch { /* Session remains usable. */ }
         setReplyVisible(0);
         setMessages([...history, {role:"assistant",content:result.answer}]);
         write("");
@@ -213,6 +224,7 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
   function resetChat() {
     if(pending) return;
     if(messages.length && !window.confirm("Iniciar uma nova conversa? As mensagens atuais serão apagadas.")) return;
+    setMemory(undefined);try { localStorage.removeItem(chatKey); } catch { /* Session only. */ }
     setMessages([]);setIntroVisible(0);setReplyVisible(0);write("");setError("");
   }
   // Display the reference wording without changing saved profile values.
@@ -323,7 +335,7 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
                 <g stroke="#81948a" strokeWidth="2" fill="none"><path d="M150 101L66 76M150 101L234 76M150 101L66 152M150 101L234 152M150 101L150 166"/></g>
                 <ellipse cx="150" cy="103" rx={38+i%4*2} ry="30" fill="#dce4d3" stroke="#758a7b" strokeWidth="2"/>
                 <rect x="126" y="93" width="48" height="5" rx="2" fill="#526a5b"/><rect x="132" y="104" width="36" height="4" rx="2" fill="#889a88"/>
-                {[[16,57],[207,57],[16,126],[207,126]].map(([x,y],j)=><g key={j}><rect x={x} y={y} width="77" height="54" rx="5" fill={["#dce6d8","#e9e3d3","#dce4e4","#eee6d4"][(j+i)%4]} stroke="#a5aea0"/><rect x={x+8} y={y+8} width={48+(i+j)%3*6} height="5" rx="2" fill="#617263"/>{Array.from({length:4},(_,k)=><rect key={k} x={x+8} y={y+19+k*7} width={34+(i+j+k)%4*7} height="3" rx="1.5" fill="#8e988e"/>)}</g>)}
+                {([[16,57],[207,57],[16,126],[207,126]] as const).map(([x,y],j)=><g key={j}><rect x={x} y={y} width="77" height="54" rx="5" fill={["#dce6d8","#e9e3d3","#dce4e4","#eee6d4"][(j+i)%4]} stroke="#a5aea0"/><rect x={x+8} y={y+8} width={48+(i+j)%3*6} height="5" rx="2" fill="#617263"/>{Array.from({length:4},(_,k)=><rect key={k} x={x+8} y={y+19+k*7} width={34+(i+j+k)%4*7} height="3" rx="1.5" fill="#8e988e"/>)}</g>)}
                 <rect x="107" y="154" width="86" height="30" rx="4" fill="#e5e6d9" stroke="#a0aa9b"/><rect x="116" y="161" width="68" height="4" rx="2" fill="#849183"/><rect x="121" y="170" width="58" height="3" rx="2" fill="#9da69b"/>
               </svg>
               <div className="absolute inset-0 bg-white/35"/>
@@ -1040,10 +1052,10 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       </div>
       <footer className="shrink-0 border-t" style={{borderColor:"var(--notebook-line)",background:"var(--notebook-paper)",paddingBottom:"env(safe-area-inset-bottom)"}}>
         <div className="mx-auto max-w-[900px] px-3 py-2">
-          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><label className="block">Chave de acesso do aluno<input type="password" className="mt-1 block w-full rounded-lg border p-2 text-base" value={access} onChange={e=>setAccess(e.target.value)}/></label><p>A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">Concluir</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">Aula guiada</button></div></div>}
+          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">Concluir</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">Aula guiada</button></div></div>}
           <button type="button" onClick={openFluency} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>🎙 Converse por voz · 🔒 Plano Fluência</button>
           <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
-            <button type="button" aria-label="Opções e chave de acesso" aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
+            <button type="button" aria-label="Opções da conversa" aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
             <textarea rows={1} aria-label="Mensagem" placeholder="Escreva em inglês ou em português..." maxLength={5000} disabled={pending} value={draft} onChange={e=>write(e.target.value)} className="min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border bg-white px-4 py-3 text-base leading-tight" />
             <button type="button" aria-label="Conversa por voz, Plano Fluência" onClick={openFluency} className="relative grid size-10 shrink-0 place-items-center"><Mic size={19}/><LockKeyhole size={10} className="absolute right-0 top-0"/></button>
             <button type="submit" aria-label="Enviar mensagem" disabled={pending || revealing || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{background:"var(--notebook-green)"}}><ArrowRight size={20}/></button>
@@ -1102,8 +1114,8 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       <div className="flex flex-wrap gap-3">{question.slice(1).map(choice => <button className={button} key={choice} onClick={() => answer([...answers, choice])}>{choice}</button>)}</div>
       {answers.length > 0 && <button className={button} onClick={() => answer(answers.slice(0,-1))}>Anterior</button>}
     </> : <><p>{answers.join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
-      <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>Exemplo · {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
-      <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
+      <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>Exemplo · {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
+      <button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
       <button className={button} onClick={openFluency}>🔒 Conversar por voz</button></>}</>}</section>}
 
     </div>}
