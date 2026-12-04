@@ -96,7 +96,7 @@ function Study() {
     if (muted) return notify("Ative o som no cabeçalho para ouvir.");
     if (!("speechSynthesis" in window)) return notify("A leitura em voz alta está indisponível neste navegador.");
     speechSynthesis.cancel();
-    const phrase = new SpeechSynthesisUtterance(cards[card][0]);
+    const phrase = new SpeechSynthesisUtterance(cards[card]![0]);
     phrase.lang = "en-US";
     phrase.rate = rate;
     phrase.onerror = () => notify("O aparelho não conseguiu reproduzir o áudio.");
@@ -144,7 +144,7 @@ function Study() {
   useEffect(() => {
     try {
       const state = JSON.parse(localStorage.getItem("mdi.study.v1") || "{}");
-      if (Array.isArray(state.answers) && state.answers.length <= 4 && state.answers.every((v:unknown,i:number)=>typeof v==="string" && questions[i].slice(1).includes(v))) answer(state.answers);
+      if (Array.isArray(state.answers) && state.answers.length <= 4 && state.answers.every((v:unknown,i:number)=>typeof v==="string" && questions[i]!.slice(1).includes(v))) answer(state.answers);
       if (Number.isInteger(state.step) && state.step >= 0 && state.step <= 3) setStep(state.step);
       if (Number.isInteger(state.card) && state.card >= 0 && state.card < cards.length) selectCard(state.card);
     } catch { /* Storage may be unavailable. */ }
@@ -169,7 +169,7 @@ function Study() {
       if (file.size > 100000) throw Error("Arquivo inválido");
       const data = JSON.parse(await file.text());
       if (data.version !== 1 || !Array.isArray(data.answers) || data.answers.length > 4 ||
-        !data.answers.every((v:unknown,i:number)=>typeof v==="string" && questions[i].slice(1).includes(v)) ||
+        !data.answers.every((v:unknown,i:number)=>typeof v==="string" && questions[i]!.slice(1).includes(v)) ||
         !Number.isInteger(data.step) || data.step < 0 || data.step > 3 ||
         !Number.isInteger(data.card) || data.card < 0 || data.card >= cards.length) throw Error("Backup inválido");
       answer(data.answers); setStep(data.step); selectCard(data.card);
@@ -178,7 +178,7 @@ function Study() {
     finally { if (backupInput.current) backupInput.current.value = ""; }
   }
   function checkPractice() {
-    if (!exercises[step].pattern.test(attempt.trim().replaceAll("’","'"))) return setHint(exercises[step].tip);
+    if (!exercises[step]!.pattern.test(attempt.trim().replaceAll("’","'"))) return setHint(exercises[step]!.tip);
     setStep(step+1); setAttempt(""); setHint("");
   }
   const question = questions[answers.length];
@@ -850,7 +850,7 @@ function Study() {
             <h2 className="font-display text-base font-extrabold">Ouvir e praticar{phrases.length?" · "+phrases.length+" frases":""}</h2>
             <div className="flex items-center gap-2 rounded-xl p-3 text-xs" style={{background:"var(--notebook-tile)"}}><LockKeyhole size={16} className="shrink-0"/><span className="flex-1">Ouvir e repetir é do Plano Fluência.</span><button type="button" onClick={openFluency} className="rounded-full px-3 py-2 font-semibold text-white" style={{background:"var(--notebook-green)"}}>Liberar</button></div>
             <div className="flex flex-wrap gap-2"><button type="button" onClick={openFluency} className="rounded-full px-4 py-2 text-xs font-semibold text-white" style={{background:"var(--notebook-green)"}}>▶ Ouvir tudo</button><button type="button" onClick={openFluency} className="rounded-full px-4 py-2 text-xs" style={{background:"var(--notebook-tile)"}}>Devagar</button></div>
-            {phrases.length ? <ProgressiveItems key={folder+"/"+mapPage} count={phrases.length} batch={12} className="space-y-2" renderItem={i=>{const [en,pt]=phrases[i];return <div key={i} className="flex items-center gap-2 rounded-xl border p-3" style={{borderColor:"var(--notebook-line)"}}><div className="min-w-0 flex-1"><p lang="en" className="text-sm font-semibold">{en}</p><p className="text-xs" style={{color:"var(--notebook-muted)"}}>{pt}</p></div><button type="button" aria-label="Ouvir frase, Plano Fluência" onClick={openFluency} className="grid size-9 shrink-0 place-items-center rounded-full border"><Volume2 size={15}/></button><button type="button" aria-label="Repetir frase, Plano Fluência" onClick={openFluency} className="grid size-9 shrink-0 place-items-center rounded-full border"><Mic size={15}/></button></div>;}}/>:<p className="text-sm" style={{color:"var(--notebook-muted)"}}>As frases desta página ainda não foram cadastradas.</p>}
+            {phrases.length ? <ProgressiveItems key={folder+"/"+mapPage} count={phrases.length} batch={12} className="space-y-2" renderItem={i=>{const [en,pt]=phrases[i]!;return <div key={i} className="flex items-center gap-2 rounded-xl border p-3" style={{borderColor:"var(--notebook-line)"}}><div className="min-w-0 flex-1"><p lang="en" className="text-sm font-semibold">{en}</p><p className="text-xs" style={{color:"var(--notebook-muted)"}}>{pt}</p></div><button type="button" aria-label="Ouvir frase, Plano Fluência" onClick={openFluency} className="grid size-9 shrink-0 place-items-center rounded-full border"><Volume2 size={15}/></button><button type="button" aria-label="Repetir frase, Plano Fluência" onClick={openFluency} className="grid size-9 shrink-0 place-items-center rounded-full border"><Mic size={15}/></button></div>;}}/>:<p className="text-sm" style={{color:"var(--notebook-muted)"}}>As frases desta página ainda não foram cadastradas.</p>}
           </section>
         </div>
         <footer className="fixed inset-x-0 bottom-0 z-10 border-t p-2" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)",paddingBottom:"max(8px,env(safe-area-inset-bottom))"}}><div className="flex gap-2"><button type="button" disabled={mapPage<=1} onClick={()=>changePage(mapPage-1)} className="min-h-11 flex-1 rounded-full border bg-white text-sm font-semibold disabled:opacity-40">← Anterior</button><button type="button" disabled={mapPage>=count} onClick={()=>changePage(mapPage+1)} className="min-h-11 flex-1 rounded-full text-sm font-semibold text-white disabled:opacity-40" style={{background:"var(--notebook-green)"}}>Próximo →</button></div></footer>
@@ -975,11 +975,11 @@ function Study() {
       <div className="flex flex-wrap gap-3">{question.slice(1).map(choice => <button className={button} key={choice} onClick={() => answer([...answers, choice])}>{choice}</button>)}</div>
       {answers.length > 0 && <button className={button} onClick={() => answer(answers.slice(0,-1))}>Anterior</button>}
     </> : <><p>{answers.join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
-      <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step].text}</h2><p>Exemplo · {exercises[step].example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
+      <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>Exemplo · {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
       <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
       <button className={button} onClick={openFluency}>🔒 Conversar por voz</button></>}</>}</section>}
     {section === "Treino de Fala" && <section className="space-y-5 rounded-2xl border p-6"><p>Expressão {card+1} de {cards.length}</p>
-      <h2 className="text-3xl font-semibold" lang="en">{cards[card][0]}</h2><p>{cards[card][1]}</p>
+      <h2 className="text-3xl font-semibold" lang="en">{cards[card]![0]}</h2><p>{cards[card]![1]}</p>
       <div className="flex flex-wrap gap-2">{[[1,"Ouvir"],[0.7,"Ouvir devagar"]].map(([rate,label]) => <button key={label} className={button} onClick={() => listen(Number(rate))}>{label}</button>)}</div>
       <div className="flex gap-3"><button className={button} disabled={!card} onClick={() => selectCard(card-1)}>Anterior</button><button className={button} disabled={card===cards.length-1} onClick={() => selectCard(card+1)}>Próxima</button></div><p role="status">{notice}</p></section>}
     {section === "200 Comandos" && <section className="space-y-4"><div className="flex flex-wrap gap-3"><input aria-label="Buscar comando" placeholder="Buscar comando" className={button} value={query} onChange={e => search(e.target.value)}/>
