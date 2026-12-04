@@ -1,3 +1,4 @@
+import { askTeacher } from "../lib/teacher";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { BookOpen, Headphones, Library, LockKeyhole, Map, MessagesSquare, Mic } from "lucide-react";
@@ -66,6 +67,25 @@ function Study() {
     phrase.onerror = () => notify("O aparelho não conseguiu reproduzir o áudio.");
     speechSynthesis.speak(phrase);
   }
+  const [access, setAccess] = useState("");
+  const [messages, setMessages] = useState<Array<{role:"assistant"|"user";content:string}>>([]);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function send() {
+    const content = draft.trim();
+    if (!content || pending) return;
+    const history = [...messages, {role:"user" as const, content}];
+    setPending(true);
+    setError("");
+    try {
+      const result = await askTeacher({data:{access, profile:answers, messages:history.slice(-16)}});
+      if (result.answer) {
+        setMessages([...history, {role:"assistant",content:result.answer}]);
+        write("");
+      } else setError(result.error || "Tente novamente.");
+    } catch { setError("Falha de conexão. Tente novamente."); }
+    finally {setPending(false);}
+  }
   const question = questions[answers.length];
   const premium = sections.some(item => item.title === section && item.premium) || section === "Conversa por voz";
   return <main className="mx-auto min-h-screen max-w-5xl px-5 py-8 md:px-10">
@@ -85,8 +105,8 @@ function Study() {
       <div className="flex flex-wrap gap-3">{question.slice(1).map(choice => <button className={button} key={choice} onClick={() => answer([...answers, choice])}>{choice}</button>)}</div>
       {answers.length > 0 && <button className={button} onClick={() => answer(answers.slice(0,-1))}>Anterior</button>}
     </> : <><p>{answers.join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
-      <label className="block">Sua pergunta<textarea className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
-      <p>O envio de mensagens será liberado quando o serviço de IA estiver conectado.</p>
+      <label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
+      <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={send}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
       <button className={button} onClick={() => navigate("Conversa por voz")}>🔒 Conversar por voz</button></>}</section>}
     {section === "Treino de Fala" && <section className="space-y-5 rounded-2xl border p-6"><p>Expressão {card+1} de {cards.length}</p>
       <h2 className="text-3xl font-semibold" lang="en">{cards[card][0]}</h2><p>{cards[card][1]}</p>
