@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 const SpeechPractice = lazy(() => import("../components/SpeechPractice"));
+const CommandsPage = lazy(() => import("../components/CommandsPage"));
 import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -276,6 +277,11 @@ function Study() {
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
+  if (section === "200 Comandos") {
+    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando comandos…</p></main>}>
+      <CommandsPage onBack={()=>navigate("")} onUse={value=>{write(value);showLesson(false);navigate("O Professor");}} muted={muted} onMute={()=>{try{if(!muted&&typeof window!=="undefined")window.speechSynthesis?.cancel();}catch{/* Optional audio. */}setMuted(v=>!v);}}/>
+    </Suspense>;
+  }
   if (section === "Treino de Fala") {
     return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando treino de fala…</p></main>}>
       <SpeechPractice onBack={()=>navigate("")} muted={muted} onMute={()=>setMuted(v=>!v)}/>
@@ -1087,9 +1093,6 @@ function Study() {
       <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>Exemplo · {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
       <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
       <button className={button} onClick={openFluency}>🔒 Conversar por voz</button></>}</>}</section>}
-    {section === "200 Comandos" && <section className="space-y-4"><div className="flex flex-wrap gap-3"><input aria-label="Buscar comando" placeholder="Buscar comando" className={button} value={query} onChange={e => search(e.target.value)}/>
-      <select className={button} aria-label="Categoria" value={category} onChange={e => filter(e.target.value)}><option value="">Todas as categorias</option>{prompts.map(([name]) => <option key={name}>{name}</option>)}</select></div>
-      <div className="grid gap-3 sm:grid-cols-2">{prompts.filter(([name]) => !category || name===category).flatMap(([name, prompt]) => topics.map(topic => ({name, text:prompt+" "+topic+"."}))).filter(item => item.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(item => <button key={item.text} className={button} onClick={() => {write(item.text);showLesson(false);navigate("O Professor")}}><small className="block text-primary">{item.name}</small>{item.text}</button>)}</div></section>}
     {section === "Guia de Uso" && <ol className="list-decimal space-y-4 pl-6"><li>Escolha um mapa do seu material e leia os exemplos por dois minutos.</li><li>Use o questionário do professor para definir seu objetivo.</li><li>Escolha um comando para preparar sua pergunta sobre o tema.</li><li>No Treino de Fala, ouça uma expressão e repita em voz alta. Use a velocidade lenta quando precisar.</li><li>Reserve oito minutos para praticar e anote uma expressão para revisar amanhã.</li></ol>}
     </div>}
     {fluencyModal}
