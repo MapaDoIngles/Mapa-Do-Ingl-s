@@ -1,16 +1,16 @@
+import { getVerifiedStudent } from "./student-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const input = z.object({
-  access: z.string().max(256),
   profile: z.array(z.string().max(100)).length(4),
   messages: z.array(z.object({role: z.enum(["user","assistant"]), content: z.string().min(1).max(5000)})).min(1).max(16)
 });
 
 export const askTeacher = createServerFn({method:"POST"}).inputValidator(input).handler(async ({data}): Promise<{answer?: string; error?: string}> => {
   const key = process.env["OPENAI_API_KEY"];
-  if (!key || !process.env["TEACHER_ACCESS_KEY"]) return {error:"A conexão com o professor ainda aguarda configuração."};
-  if (data.access !== process.env["TEACHER_ACCESS_KEY"]) return {error:"Confira a chave de acesso ao professor."};
+  if (!await getVerifiedStudent()) return {error:"Entre novamente na sua conta para conversar com Alfred."};
+  if (!key) return {error:"A conexão com o professor ainda aguarda configuração."};
   const instruction = "Você é Alfred, o professor de inglês do Mapa do Inglês. Seu nome é Alfred. Explique em português com exemplos em inglês. Adapte a aula ao nível, objetivo, tempo e dificuldade informados. Responda diretamente às dúvidas livres, corrija a frase inteira, aceite variantes válidas e explique o erro mais importante. Após uma dúvida lateral retome o exercício pendente. Uma pergunta por vez. Não invente conteúdo de mapas. Perfil do aluno: " + JSON.stringify(data.profile);
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
