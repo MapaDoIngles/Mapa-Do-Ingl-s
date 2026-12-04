@@ -1,7 +1,7 @@
 import { askTeacher } from "../lib/teacher";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { ArrowRight, Compass, BookOpen, Headphones, Library, LockKeyhole, Map, MessagesSquare, Mic } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Área de estudos · Mapa do Inglês" }] }),
@@ -9,12 +9,12 @@ export const Route = createFileRoute("/")({
 });
 
 const sections = [
-  { title: "O Professor", icon: MessagesSquare, detail: "Prepare sua aula personalizada." },
-  { title: "360 Mapas Falados", icon: Map, detail: "Pratique as expressões dos mapas com áudio.", premium: true },
-  { title: "Mapas do Inglês Falado", icon: Library, detail: "Explore ritmo, reduções e entonação.", premium: true },
-  { title: "Treino de Fala", icon: Headphones, detail: "Ouça expressões e repita no seu ritmo." },
-  { title: "200 Comandos", icon: Mic, detail: "Escolha um pedido para levar ao professor." },
-  { title: "Guia de Uso", icon: BookOpen, detail: "Organize seus dez minutos de prática." },
+  { title: "O Professor", icon: MessageSquare, detail: "Converse em inglês: ele corrige suas frases e explica em português." },
+  { title: "360 Mapas Falados", icon: FileAudio, detail: "Os mapas do kit com áudio: ouça cada frase e pratique a pronúncia.", premium: true },
+  { title: "Mapas do Inglês Falado", icon: Sun, detail: "Explore ritmo, reduções, entonação e reações naturais.", premium: true },
+  { title: "Treino de Fala", icon: Mic, detail: "Ouça a pronúncia em inglês e repita no seu ritmo." },
+  { title: "200 Comandos", icon: List, detail: "Pedidos prontos: é só tocar e levar ao professor." },
+  { title: "Guia de Uso", icon: BookOpen, detail: "Como aproveitar em 10 minutos por dia." },
 ];
 const questions = [
   ["Quanto de inglês você sabe?", "Estou começando", "Entendo, mas não falo", "Consigo conversar", "Avançado"],
@@ -63,12 +63,16 @@ function Study() {
   const [query, search] = useState("");
   const [card, selectCard] = useState(0);
   const [notice, notify] = useState("");
+  const [muted, setMuted] = useState(false);
+  const [backupNotice, setBackupNotice] = useState("");
+  const backupInput = useRef<HTMLInputElement>(null);
   function navigate(title: string) {
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     notify("");
     open(title);
   }
   function listen(rate: number) {
+    if (muted) return notify("Ative o som no cabeçalho para ouvir.");
     if (!("speechSynthesis" in window)) return notify("A leitura em voz alta está indisponível neste navegador.");
     speechSynthesis.cancel();
     const phrase = new SpeechSynthesisUtterance(cards[card][0]);
@@ -118,6 +122,30 @@ function Study() {
   useEffect(() => {
     if (ready) try { localStorage.setItem("mdi.study.v1",JSON.stringify({answers,step,card})); } catch { /* Keep the session usable. */ }
   }, [ready,answers,step,card]);
+  function downloadBackup() {
+    try {
+      const url = URL.createObjectURL(new Blob([JSON.stringify({version:1, answers, step, card}, null, 2)], {type:"application/json"}));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "mapa-do-ingles-progresso.json";
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupNotice("Backup do progresso baixado.");
+    } catch { setBackupNotice("Não foi possível baixar o backup."); }
+  }
+  async function restoreBackup(file: File) {
+    try {
+      if (file.size > 100000) throw Error("Arquivo inválido");
+      const data = JSON.parse(await file.text());
+      if (data.version !== 1 || !Array.isArray(data.answers) || data.answers.length > 4 ||
+        !data.answers.every((v:unknown,i:number)=>typeof v==="string" && questions[i].slice(1).includes(v)) ||
+        !Number.isInteger(data.step) || data.step < 0 || data.step > 3 ||
+        !Number.isInteger(data.card) || data.card < 0 || data.card >= cards.length) throw Error("Backup inválido");
+      answer(data.answers); setStep(data.step); selectCard(data.card);
+      setBackupNotice("Progresso restaurado com sucesso.");
+    } catch { setBackupNotice("Arquivo inválido. Selecione um backup deste aplicativo."); }
+    finally { if (backupInput.current) backupInput.current.value = ""; }
+  }
   function checkPractice() {
     if (!exercises[step].pattern.test(attempt.trim().replaceAll("’","'"))) return setHint(exercises[step].tip);
     setStep(step+1); setAttempt(""); setHint("");
@@ -125,18 +153,47 @@ function Study() {
   const question = questions[answers.length];
   const premium = sections.some(item => item.title === section && item.premium) || section === "Conversa por voz";
   return <main className="atlas">
-    <header className="atlas-bar"><button className="atlas-brand" onClick={()=>navigate("")}><Compass size={29}/> Mapa do Inglês</button>
-      {section ? <button className="atlas-back" onClick={()=>navigate("")}>← Início</button> : <span>Área de estudos</span>}</header>
-    {!section ? <>
-      <div className="atlas-heading"><h1>Seu espaço de estudo</h1><span>Plano Prática</span></div>
-      <section className="atlas-cover"><div><small>O PROFESSOR</small><h2>Inglês em<br/><em>conversa.</em></h2>
-      <p>{step===3 ? "Sua prática de apresentação está concluída. Leve uma nova pergunta ao professor." : "Pratique uma apresentação em inglês, uma frase de cada vez."}</p>
-      <button onClick={()=>{showLesson(step<3);navigate("O Professor")}}>{step===3?"Abrir o professor":step || answers.length?"Continuar a aula":"Começar minha aula"} <ArrowRight size={18}/></button></div>
-      <aside className="atlas-sheet"><small>CADERNO DE CONVERSAÇÃO</small><span lang="en">Hello,<br/><i>I'm Ana.</i></span><p>Olá, sou a Ana.</p><div>Apresentações · A1</div></aside></section>
-      <div className="atlas-progress"><strong>Seu progresso</strong><span>Apresentações · {step}/3 exercícios</span><progress value={step} max={3} aria-label="Progresso em apresentações"/></div>
-      <h2 className="atlas-sub">Pratique agora</h2><div className="atlas-grid">{sections.slice(3).map(({title,detail,icon:Icon})=><button key={title} onClick={()=>navigate(title)}><Icon/><strong>{title}</strong><span>{detail}</span><ArrowRight size={17}/></button>)}</div>
-      <h2 className="atlas-sub">Biblioteca de mapas</h2><div className="atlas-library">{sections.filter(s=>s.premium).map(({title,detail,icon:Icon})=><button key={title} onClick={()=>navigate(title)}><Icon/><div><strong>{title}</strong><p>{detail}</p></div><small><LockKeyhole size={13}/> Fluência</small></button>)}</div>
-    </> : <h1 className="atlas-title">{section}</h1>}
+    <header className="notebook-header">
+      <div className="notebook-binding" aria-hidden="true">{Array.from({length:80},(_,i)=><span key={i}/>)}</div>
+      <div className="notebook-header-inner">
+        <div className="notebook-top">
+          <button className="notebook-brand" onClick={()=>navigate("")} aria-label="Mapa do Inglês, início">
+            <span className="notebook-logo"><GraduationCap size={23}/></span>
+            <span><strong>Professor com IA</strong><small>Mapa do Inglês</small></span>
+          </button>
+          <div className="notebook-actions">
+            <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{if (!muted && typeof speechSynthesis!=="undefined") speechSynthesis.cancel();setMuted(!muted);}}>{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+            <button type="button" aria-label={section?"Voltar ao início":"Guia de uso"} onClick={()=>navigate(section?"":"Guia de Uso")}>{section?<ArrowLeft size={18}/>:<CircleHelp size={18}/>}</button>
+          </div>
+        </div>
+        <h1>{section || "Olá!"}</h1>
+        <p>{section?"Seu espaço de estudos · Mapa do Inglês":"Seu professor está pronto. Vamos começar?"}</p>
+      </div>
+    </header>
+    {!section && <div className="notebook-home">
+      <div className="notebook-grid">{sections.map(({title,detail,icon:Icon,premium})=>
+        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(step<3);navigate(title);}}>
+          <span className="notebook-icon"><Icon size={21} strokeWidth={1.9}/></span>
+          <strong>{title}</strong>
+          {premium && <span className="notebook-plan"><LockKeyhole size={11}/> Plano Fluência</span>}
+          <span className="notebook-description">{detail}</span>
+        </button>)}</div>
+      <div className="notebook-progress">
+        <span className="notebook-check"><Check size={17}/></span>
+        <p>{answers.length===0?"Você ainda não falou com o professor. Na primeira vez ele faz 4 perguntas rápidas.":answers.length<4?"Seu perfil de estudo está em andamento. Continue as perguntas com o professor.":step===3?"Apresentações concluídas. Continue praticando com o professor!":`Seu perfil está pronto. Apresentações: ${step} de 3 exercícios concluídos.`}</p>
+      </div>
+      <section className="notebook-backup">
+        <strong>Seu progresso fica salvo neste aparelho</strong>
+        <p>Se for trocar de celular ou limpar o navegador, baixe um backup do perfil e dos exercícios antes.</p>
+        <div className="notebook-backup-actions">
+          <button type="button" onClick={downloadBackup}>Baixar backup</button>
+          <button type="button" onClick={()=>backupInput.current?.click()}>Restaurar backup</button>
+          <input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void restoreBackup(file);}}/>
+        </div>
+        {backupNotice && <p role="status">{backupNotice}</p>}
+      </section>
+    </div>}
+    {section && <div className="notebook-content">
     {premium && <section className="space-y-4 rounded-2xl border p-6"><LockKeyhole/><h2 className="text-xl font-bold">Plano Fluência</h2><p>Inclui conversa por voz e as duas bibliotecas de mapas falados. A ativação de compras ainda está em preparação.</p></section>}
     {section === "O Professor" && <section className="space-y-4">{question ? <>
       <p className="atlas-kicker">Seu perfil · {answers.length + 1} de 4</p><progress aria-label="Perfil" value={answers.length+1} max={4}/><h2 className="text-2xl font-semibold">{question[0]}</h2>
@@ -154,5 +211,6 @@ function Study() {
       <select className={button} aria-label="Categoria" value={category} onChange={e => filter(e.target.value)}><option value="">Todas as categorias</option>{prompts.map(([name]) => <option key={name}>{name}</option>)}</select></div>
       <div className="grid gap-3 sm:grid-cols-2">{prompts.filter(([name]) => !category || name===category).flatMap(([name, prompt]) => topics.map(topic => ({name, text:prompt+" "+topic+"."}))).filter(item => item.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(item => <button key={item.text} className={button} onClick={() => {write(item.text);showLesson(false);navigate("O Professor")}}><small className="block text-primary">{item.name}</small>{item.text}</button>)}</div></section>}
     {section === "Guia de Uso" && <ol className="list-decimal space-y-4 pl-6"><li>Escolha um mapa do seu material e leia os exemplos por dois minutos.</li><li>Use o questionário do professor para definir seu objetivo.</li><li>Escolha um comando para preparar sua pergunta sobre o tema.</li><li>No Treino de Fala, ouça uma expressão e repita em voz alta. Use a velocidade lenta quando precisar.</li><li>Reserve oito minutos para praticar e anote uma expressão para revisar amanhã.</li></ol>}
+    </div>}
   </main>;
 }
