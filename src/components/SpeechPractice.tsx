@@ -1,5 +1,6 @@
+import VoiceSettings, { playConfiguredVoice } from "./VoiceSettings";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Mic, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Mic, Volume2 } from "lucide-react";
 import { speechCategories } from "../lib/speech-practice";
 
 type RecognitionResult = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
@@ -15,7 +16,7 @@ const raised = "0 3px 0 var(--notebook-shadow)";
 const smallButton = "flex min-h-11 items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-sm font-semibold focus-visible:ring-2";
 const solidButton = "flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold text-white focus-visible:ring-2";
 
-export default function SpeechPractice({onBack,muted,onMute}:{onBack:()=>void;muted:boolean;onMute:()=>void}) {
+export default function SpeechPractice({onBack}:{onBack:()=>void}) {
  const [topic,setTopic] = useState(0);
  const [mode,setMode] = useState<"phrases"|"words">("phrases");
  const [position,setPosition] = useState(0);
@@ -39,16 +40,7 @@ export default function SpeechPractice({onBack,muted,onMute}:{onBack:()=>void;mu
  function move(next:number){clearExercise();setPosition(Math.max(0,Math.min(entries.length-1,next)));}
  function listen(rate:number) {
    stopRecognition();setNotice("");
-   if(muted){setNotice("Ative o som no cabeçalho para ouvir.");return;}
-   try {
-     if(!window.speechSynthesis || typeof SpeechSynthesisUtterance==="undefined"){setNotice("O áudio não está disponível neste navegador.");return;}
-     cancelAudio();
-     const u=new SpeechSynthesisUtterance(en);u.lang="en-US";u.rate=rate;
-     const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase()==="en-us");
-     if(voice)u.voice=voice;
-     u.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")setNotice("Não foi possível reproduzir o áudio. Confira a voz de inglês do aparelho.");};
-     window.speechSynthesis.speak(u);
-   }catch{setNotice("O áudio não está disponível neste navegador.");}
+   playConfiguredVoice(en,"en",rate,setNotice);
  }
  function speak(){
    if(recording){try{active.current?.stop();}catch{stopRecognition();}return;}
@@ -75,7 +67,7 @@ export default function SpeechPractice({onBack,muted,onMute}:{onBack:()=>void;mu
    <div className="mx-auto flex max-w-[790px] items-center gap-3 px-4 py-3">
     <button type="button" aria-label="Voltar" onClick={()=>{clearExercise();onBack();}} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
     <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold leading-tight">Treino de Fala</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>Ouça, repita e confira.</p></div>
-    <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{cancelAudio();onMute();}} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10">{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+    <VoiceSettings className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"/>
    </div>
   </header>
   <div className="mx-auto w-full max-w-[690px] px-4 py-4 sm:px-5">
