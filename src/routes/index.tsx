@@ -251,6 +251,35 @@ function Study() {
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
+  if (section === "360 Mapas Falados") {
+    const levels = [["A1","Fundação",73],["A2","Construção",94],["B1","Independente",107],["B2","Natural",101],["C1","Avançado",86],["C2","Domínio",62]] as const;
+    const bonuses = [["100 Expressões",10],["Pronúncia",10],["200 Frases",10],["50 Exercícios",10],["Viagem",10],["90 Dias",10]] as const;
+    const selected = category || "A1";
+    const level = levels.find(item=>item[0]===selected);
+    const bonus = bonuses.find(item=>item[0]===selected);
+    const label = level ? level[0]+" — "+level[1] : bonus?.[0] || "A1 — Fundação";
+    const count = level?.[2] || bonus?.[1] || 73;
+    const chip = (name:string) => <button key={name} type="button" aria-pressed={selected===name} onClick={()=>filter(name)} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold" style={{background:selected===name?"var(--notebook-green)":"var(--notebook-tile)",color:selected===name?"white":"var(--notebook-ink)"}}>{name}</button>;
+    return <main className="atlas min-h-dvh">
+      <header className="text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
+        <div className="mx-auto flex max-w-[790px] items-center gap-3 px-4 py-3">
+          <button type="button" aria-label="Voltar" onClick={()=>{filter("");navigate("");}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30"><ArrowLeft size={18}/></button>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold">360 Mapas Falados</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>Os mapas do kit com áudio · Plano Fluência</p></div>
+          <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} onClick={()=>setMuted(!muted)} className="grid size-10 place-items-center rounded-full border border-white/30">{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+        </div>
+      </header>
+      <div className="mx-auto max-w-[790px] space-y-4 px-4 py-5">
+        <p className="text-sm" style={{color:"var(--notebook-muted)"}}>Explore os materiais do A1 ao C2 e os bônus do Mapa do Inglês.</p>
+        <button type="button" onClick={openFluency} className="flex w-full items-center gap-3 rounded-[20px] bg-white p-4 text-left shadow-sm" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><LockKeyhole size={22}/><span><strong className="block text-sm">O áudio é do Plano Fluência</strong><span className="text-xs" style={{color:"var(--notebook-muted)"}}>Conheça os recursos de áudio e prática.</span></span></button>
+        <div><p className="mb-2 text-xs uppercase tracking-wide">Níveis</p><div className="flex flex-wrap gap-2">{levels.map(item=>chip(item[0]))}</div></div>
+        <div><p className="mb-2 text-xs uppercase tracking-wide">Bônus</p><div className="flex gap-2 overflow-x-auto pb-2">{bonuses.map(item=>chip(item[0]))}</div></div>
+        <h2 className="font-display text-xl font-extrabold">{label}</h2>
+        <div className="rounded-xl border border-dashed p-3 text-sm" style={{background:"var(--notebook-tile)",borderColor:"var(--notebook-shadow)"}}>Biblioteca em preparação: {count} páginas catalogadas. As imagens originais ainda não estão disponíveis nesta versão.</div>
+        <div className={level?"grid grid-cols-2 gap-3 sm:grid-cols-3":"grid grid-cols-2 gap-3 sm:grid-cols-4"}>{Array.from({length:count},(_,i)=><div key={i} className="overflow-hidden rounded-2xl bg-white" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><div className="grid place-items-center" style={{aspectRatio:level?"4/3":"3/4",background:"var(--notebook-tile)",color:"var(--notebook-muted)"}}><BookOpen size={27}/></div><div className="flex items-center justify-between gap-1 px-3 py-2 text-xs"><span>{level?"Mapa":"Página"} {String(i+1).padStart(2,"0")}</span><LockKeyhole size={12}/></div></div>)}</div>
+      </div>
+      {fluencyModal}
+    </main>;
+  }
   if (chatActive) {
     const greetings = [
       "Oi! Que bom te ver por aqui. Bora praticar um pouco?",
@@ -320,7 +349,7 @@ function Study() {
     </header>
     {!section && <div className="notebook-home">
       <div className="notebook-grid">{sections.map(({title,detail,icon:Icon,premium})=>
-        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);navigate(title);}}>
+        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);if(title==="360 Mapas Falados")filter("");navigate(title);}}>
           <span className="notebook-icon"><Icon size={21} strokeWidth={1.9}/></span>
           <strong>{title}</strong>
           {premium && <span className="notebook-plan"><LockKeyhole size={11}/> Plano Fluência</span>}
