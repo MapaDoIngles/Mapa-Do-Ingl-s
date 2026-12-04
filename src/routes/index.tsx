@@ -271,6 +271,49 @@ function Study() {
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
+  if (section === "Mapas do Inglês Falado") {
+    const spokenMaps = [["Gonna, Wanna, Gotta","As reduções do dia a dia"],["Lemme, Gimme, Dunno","Mais reduções faladas"],["Should've, Could've, Would've","O que poderia ter sido"],["The American T","O T que vira d, some ou trava"],["Weak Forms","As palavras que somem"],["Didja, Whatcha, Wouldja","Quando o \"you\" gruda"],["Sentence Rhythm","O ritmo da frase"],["Intonation","Entonação que muda o sentido"],["Stress Changes Meaning","A palavra forte muda a frase"],["Natural Reactions","Reações naturais"],["Showing You're Listening","Mostrar que está ouvindo"],["Buying Time","Ganhar tempo sem travar"],["Keep It Going","Manter a conversa viva"],["Oops, Ouch, Phew","As interjeições da fala"],["Voice Messages","Mandar áudio e deixar recado"],["Taking Turns","Interromper e retomar"]] as const;
+    return <main className="atlas min-h-dvh">
+      <header className="sticky top-0 z-20 text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
+        <div className="mx-auto flex max-w-[620px] items-center gap-2.5 px-4 py-2.5">
+          <button type="button" aria-label="Voltar ao início" onClick={()=>{navigate("");window.scrollTo({top:0,behavior:"auto"});}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={17}/></button>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Mapas do Inglês Falado</h1><p className="mt-0.5 text-[11px] leading-tight" style={{color:"var(--notebook-gold)"}}>16 mapas exclusivos do Plano Fluência</p></div>
+          <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{if(!muted && typeof speechSynthesis!=="undefined")speechSynthesis.cancel();setMuted(!muted);}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10">{muted?<VolumeX size={17}/>:<Volume2 size={17}/>}</button>
+        </div>
+      </header>
+      <div className="mx-auto max-w-[620px] space-y-3 px-3 pb-8 pt-4 sm:px-4">
+        <p className="text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>O inglês que se fala e não se escreve: reduções, formas fracas, entonação e as manhas de conversa. Abra um mapa, estude três minutos e treine o assunto por voz com o professor.</p>
+        <button type="button" onClick={openFluency} className="flex w-full items-center gap-3 rounded-[20px] bg-white px-4 py-4 text-left focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><LockKeyhole size={20} className="shrink-0" style={{color:"var(--notebook-green)"}}/><span><strong className="block text-sm">Faz parte do Plano Fluência</strong><span className="mt-0.5 block text-xs" style={{color:"var(--notebook-muted)"}}>Toque para liberar com a chave do seu PDF.</span></span></button>
+        <ProgressiveItems count={spokenMaps.length} batch={8} className="grid grid-cols-2 gap-3" renderItem={i=>{
+          const [title,description]=spokenMaps[i]!;
+          return <button key={i} type="button" onClick={openFluency} aria-label={"Mapa "+(i+1)+" — "+title+" — Bloqueado, Plano Fluência"} className="group flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-white text-left transition-shadow focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow),0 5px 12px rgba(0,0,0,.05)"}}>
+            <div className="relative isolate aspect-[3/2] w-full overflow-hidden" style={{background:"var(--notebook-tile)"}}>
+              {/* Decorative, permanently obscured preview. No restricted lesson data is shipped. */}
+              <svg aria-hidden="true" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full scale-105 opacity-70 grayscale" style={{filter:"blur(2.2px)"}}>
+                <rect x="5" y="5" width="290" height="190" rx="9" fill="#f8f6ee" stroke="#8b9187" strokeWidth="2"/>
+                {Array.from({length:22},(_,j)=><rect key={j} x={12+j*12.7} y="1" width="5" height="20" rx="2.5" fill="#47554b"/>)}
+                <rect x={52+i%3*7} y="29" width={196-i%3*14} height="10" rx="3" fill="#3d5147"/>
+                <rect x="96" y="44" width="108" height="4" rx="2" fill="#8c9988"/>
+                <g stroke="#81948a" strokeWidth="2" fill="none"><path d="M150 101L66 76M150 101L234 76M150 101L66 152M150 101L234 152M150 101L150 166"/></g>
+                <ellipse cx="150" cy="103" rx={38+i%4*2} ry="30" fill="#dce4d3" stroke="#758a7b" strokeWidth="2"/>
+                <rect x="126" y="93" width="48" height="5" rx="2" fill="#526a5b"/><rect x="132" y="104" width="36" height="4" rx="2" fill="#889a88"/>
+                {[[16,57],[207,57],[16,126],[207,126]].map(([x,y],j)=><g key={j}><rect x={x} y={y} width="77" height="54" rx="5" fill={["#dce6d8","#e9e3d3","#dce4e4","#eee6d4"][(j+i)%4]} stroke="#a5aea0"/><rect x={x+8} y={y+8} width={48+(i+j)%3*6} height="5" rx="2" fill="#617263"/>{Array.from({length:4},(_,k)=><rect key={k} x={x+8} y={y+19+k*7} width={34+(i+j+k)%4*7} height="3" rx="1.5" fill="#8e988e"/>)}</g>)}
+                <rect x="107" y="154" width="86" height="30" rx="4" fill="#e5e6d9" stroke="#a0aa9b"/><rect x="116" y="161" width="68" height="4" rx="2" fill="#849183"/><rect x="121" y="170" width="58" height="3" rx="2" fill="#9da69b"/>
+              </svg>
+              <div className="absolute inset-0 bg-white/35"/>
+              <span className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1.5 text-[10px] font-semibold shadow-sm" style={{color:"var(--notebook-green-dark)"}}><LockKeyhole size={11} style={{color:"#a77b22"}}/> Bloqueado</span>
+            </div>
+            <div className="flex min-h-[78px] flex-1 flex-col justify-center gap-0.5 px-3 py-3">
+              <span className="text-[10px] font-semibold uppercase tracking-wide" style={{color:"var(--notebook-green)"}}>Mapa {i+1}</span>
+              <h2 lang="en" className="font-display text-sm font-extrabold leading-tight sm:text-base" style={{color:"var(--notebook-ink)"}}>{title}</h2>
+              <p className="text-[11px] leading-snug" style={{color:"var(--notebook-muted)"}}>{description}</p>
+            </div>
+          </button>;
+        }}/>
+      </div>
+      {fluencyModal}
+    </main>;
+  }
   if (section === "360 Mapas Falados") {
     const levels = [["A1","Fundação",73,"a1"],["A2","Construção",94,"a2"],["B1","Independente",107,"b1"],["B2","Natural",101,"b2"],["C1","Avançado",86,"c1"],["C2","Domínio",62,"c2"]] as const;
     const bonuses = [["100 Expressões",10,"expressoes"],["Pronúncia",10,"pronuncia"],["200 Frases",10,"frases"],["50 Exercícios",10,"exercicios"],["Viagem",10,"viagem"],["90 Dias",10,"90dias"]] as const;
