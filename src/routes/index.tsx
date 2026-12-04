@@ -1,7 +1,9 @@
 import { askTeacher } from "../lib/teacher";
 import * as Dialog from "@radix-ui/react-dialog";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+
+const SpeechPractice = lazy(() => import("../components/SpeechPractice"));
 import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -88,9 +90,12 @@ function Study() {
   const [backupNotice, setBackupNotice] = useState("");
   const backupInput = useRef<HTMLInputElement>(null);
   function navigate(title: string) {
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-    notify("");
+    // Navigation must not depend on the browser's audio subsystem.
     open(title);
+    setFluencyOpen(false);
+    if (title === "200 Comandos") filter("");
+    notify("");
+    try { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); } catch { /* Audio may be unavailable on desktop. */ }
   }
   function listen(rate: number) {
     if (muted) return notify("Ative o som no cabeçalho para ouvir.");
@@ -271,6 +276,11 @@ function Study() {
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
+  if (section === "Treino de Fala") {
+    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando treino de fala…</p></main>}>
+      <SpeechPractice onBack={()=>navigate("")} muted={muted} onMute={()=>setMuted(v=>!v)}/>
+    </Suspense>;
+  }
   if (section === "Mapas do Inglês Falado") {
     const spokenMaps = [["Gonna, Wanna, Gotta","As reduções do dia a dia"],["Lemme, Gimme, Dunno","Mais reduções faladas"],["Should've, Could've, Would've","O que poderia ter sido"],["The American T","O T que vira d, some ou trava"],["Weak Forms","As palavras que somem"],["Didja, Whatcha, Wouldja","Quando o \"you\" gruda"],["Sentence Rhythm","O ritmo da frase"],["Intonation","Entonação que muda o sentido"],["Stress Changes Meaning","A palavra forte muda a frase"],["Natural Reactions","Reações naturais"],["Showing You're Listening","Mostrar que está ouvindo"],["Buying Time","Ganhar tempo sem travar"],["Keep It Going","Manter a conversa viva"],["Oops, Ouch, Phew","As interjeições da fala"],["Voice Messages","Mandar áudio e deixar recado"],["Taking Turns","Interromper e retomar"]] as const;
     return <main className="atlas min-h-dvh">
@@ -278,7 +288,7 @@ function Study() {
         <div className="mx-auto flex max-w-[620px] items-center gap-2.5 px-4 py-2.5">
           <button type="button" aria-label="Voltar ao início" onClick={()=>{navigate("");window.scrollTo({top:0,behavior:"auto"});}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={17}/></button>
           <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Mapas do Inglês Falado</h1><p className="mt-0.5 text-[11px] leading-tight" style={{color:"var(--notebook-gold)"}}>16 mapas exclusivos do Plano Fluência</p></div>
-          <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{if(!muted && typeof speechSynthesis!=="undefined")speechSynthesis.cancel();setMuted(!muted);}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10">{muted?<VolumeX size={17}/>:<Volume2 size={17}/>}</button>
+          <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{try { if(!muted && typeof window!=="undefined")window.speechSynthesis?.cancel(); } catch { /* Audio is optional. */ } setMuted(!muted);}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10">{muted?<VolumeX size={17}/>:<Volume2 size={17}/>}</button>
         </div>
       </header>
       <div className="mx-auto max-w-[620px] space-y-3 px-3 pb-8 pt-4 sm:px-4">
@@ -1036,7 +1046,7 @@ function Study() {
             <span><strong>Professor com IA</strong><small>Mapa do Inglês</small></span>
           </button>
           <div className="notebook-actions">
-            <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{if (!muted && typeof speechSynthesis!=="undefined") speechSynthesis.cancel();setMuted(!muted);}}>{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+            <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{try { if (!muted && typeof window!=="undefined") window.speechSynthesis?.cancel(); } catch { /* Audio is optional. */ } setMuted(!muted);}}>{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
             <button type="button" aria-label={section?"Voltar ao início":"Guia de uso"} onClick={()=>navigate(section?"":"Guia de Uso")}>{section?<ArrowLeft size={18}/>:<CircleHelp size={18}/>}</button>
           </div>
         </div>
@@ -1077,10 +1087,6 @@ function Study() {
       <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>Exemplo · {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
       <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
       <button className={button} onClick={openFluency}>🔒 Conversar por voz</button></>}</>}</section>}
-    {section === "Treino de Fala" && <section className="space-y-5 rounded-2xl border p-6"><p>Expressão {card+1} de {cards.length}</p>
-      <h2 className="text-3xl font-semibold" lang="en">{cards[card]![0]}</h2><p>{cards[card]![1]}</p>
-      <div className="flex flex-wrap gap-2">{[[1,"Ouvir"],[0.7,"Ouvir devagar"]].map(([rate,label]) => <button key={label} className={button} onClick={() => listen(Number(rate))}>{label}</button>)}</div>
-      <div className="flex gap-3"><button className={button} disabled={!card} onClick={() => selectCard(card-1)}>Anterior</button><button className={button} disabled={card===cards.length-1} onClick={() => selectCard(card+1)}>Próxima</button></div><p role="status">{notice}</p></section>}
     {section === "200 Comandos" && <section className="space-y-4"><div className="flex flex-wrap gap-3"><input aria-label="Buscar comando" placeholder="Buscar comando" className={button} value={query} onChange={e => search(e.target.value)}/>
       <select className={button} aria-label="Categoria" value={category} onChange={e => filter(e.target.value)}><option value="">Todas as categorias</option>{prompts.map(([name]) => <option key={name}>{name}</option>)}</select></div>
       <div className="grid gap-3 sm:grid-cols-2">{prompts.filter(([name]) => !category || name===category).flatMap(([name, prompt]) => topics.map(topic => ({name, text:prompt+" "+topic+"."}))).filter(item => item.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(item => <button key={item.text} className={button} onClick={() => {write(item.text);showLesson(false);navigate("O Professor")}}><small className="block text-primary">{item.name}</small>{item.text}</button>)}</div></section>}
