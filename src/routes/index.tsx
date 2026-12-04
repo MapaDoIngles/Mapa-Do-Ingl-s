@@ -152,6 +152,37 @@ function Study() {
   }
   const question = questions[answers.length];
   const premium = sections.some(item => item.title === section && item.premium) || section === "Conversa por voz";
+  // Display the reference wording without changing saved profile values.
+  if (section === "O Professor" && question) {
+    const firstLabels = ["Nada", "Entendo, mas não falo", "Me viro", "Bastante"];
+    return <main className="atlas teacher-onboarding">
+      <header className="text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
+        <div className="mx-auto flex min-h-14 max-w-[550px] items-center gap-2 px-4 py-2.5">
+          <button type="button" aria-label={answers.length ? "Pergunta anterior" : "Voltar ao início"} onClick={()=>answers.length ? answer(answers.slice(0,-1)) : navigate("")} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10 hover:bg-white/20">
+            <ArrowLeft size={18}/>
+          </button>
+          <div className="min-w-0">
+            <h1 className="font-display text-base font-extrabold leading-tight">Alex, seu professor</h1>
+            <p className="text-[11px] leading-relaxed" style={{color:"var(--notebook-gold)"}}>Vamos nos conhecer primeiro</p>
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto w-full max-w-[468px] px-4 pt-5 sm:pt-6">
+        <section className="rounded-[22px] p-6" style={{background:"var(--notebook-white)",boxShadow:"0 4px 0 var(--notebook-shadow),0 8px 24px oklch(0.31 0.03 160 / .08)"}}>
+          <p className="text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>Pergunta {answers.length+1} de {questions.length}</p>
+          <h2 className="mt-1 font-display text-[21px] font-extrabold leading-tight">{question[0]}</h2>
+          {answers.length===0 && <p className="mt-2 text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>Responda sem medo. Isso só serve para o professor falar do seu jeito.</p>}
+          <div className="mt-5 grid gap-2.5">
+            {question.slice(1).map((choice,i)=><button type="button" key={choice} className="min-h-11 w-full rounded-[14px] px-3.5 py-3 text-left text-[13px] leading-snug transition hover:brightness-95 focus-visible:ring-2" style={{background:"var(--notebook-tile)",color:"var(--notebook-ink)"}} onClick={()=>answer([...answers,choice])}>{answers.length===0 ? firstLabels[i] : choice}</button>)}
+          </div>
+          <div className="mt-6 flex items-center gap-1.5" role="img" aria-label={`Pergunta ${answers.length+1} de ${questions.length}`}>
+            {questions.map((_,i)=><span key={i} className="h-2 rounded-full transition-all" style={{width:i===answers.length?20:8,background:i===answers.length?"var(--notebook-green)":"var(--notebook-shadow)"}}/>)}
+          </div>
+        </section>
+        <p className="mx-auto mt-5 max-w-[320px] text-center text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>São só 4 perguntas. Depois, você pode conversar com o professor.</p>
+      </div>
+    </main>;
+  }
   return <main className="atlas">
     <header className="notebook-header">
       <div className="notebook-binding" aria-hidden="true">{Array.from({length:80},(_,i)=><span key={i}/>)}</div>
