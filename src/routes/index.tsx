@@ -61,6 +61,8 @@ function Study() {
   const [answers, answer] = useState<string[]>([]);
   const [draft, write] = useState("");
   const [category, filter] = useState("");
+  const [mapPage, setMapPage] = useState<number | null>(null);
+  const [mapZoom, setMapZoom] = useState(false);
   const [query, search] = useState("");
   const [card, selectCard] = useState(0);
   const [notice, notify] = useState("");
@@ -252,18 +254,58 @@ function Study() {
     </Dialog.Portal>
   </Dialog.Root>;
   if (section === "360 Mapas Falados") {
-    const levels = [["A1","Fundação",73],["A2","Construção",94],["B1","Independente",107],["B2","Natural",101],["C1","Avançado",86],["C2","Domínio",62]] as const;
-    const bonuses = [["100 Expressões",10],["Pronúncia",10],["200 Frases",10],["50 Exercícios",10],["Viagem",10],["90 Dias",10]] as const;
-    const selected = category || "A1";
-    const level = levels.find(item=>item[0]===selected);
-    const bonus = bonuses.find(item=>item[0]===selected);
+    const levels = [["A1","Fundação",73,"a1"],["A2","Construção",94,"a2"],["B1","Independente",107,"b1"],["B2","Natural",101,"b2"],["C1","Avançado",86,"c1"],["C2","Domínio",62,"c2"]] as const;
+    const bonuses = [["100 Expressões",10,"expressoes"],["Pronúncia",10,"pronuncia"],["200 Frases",10,"frases"],["50 Exercícios",10,"exercicios"],["Viagem",10,"viagem"],["90 Dias",10,"90dias"]] as const;
+    const level = levels.find(item=>item[0]===category);
+    const bonus = bonuses.find(item=>item[0]===category);
+    const selected = level?.[0] || bonus?.[0] || "A1";
     const label = level ? level[0]+" — "+level[1] : bonus?.[0] || "A1 — Fundação";
     const count = level?.[2] || bonus?.[1] || 73;
-    const chip = (name:string) => <button key={name} type="button" aria-pressed={selected===name} onClick={()=>filter(name)} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold" style={{background:selected===name?"var(--notebook-green)":"var(--notebook-tile)",color:selected===name?"white":"var(--notebook-ink)"}}>{name}</button>;
+    const folder = level?.[3] || bonus?.[2] || "a1";
+    const itemName = bonus ? "Página" : "Mapa";
+    const id = (n:number) => String(n).padStart(3,"0");
+    const asset = (n:number) => "/mapas/assets/"+folder+"/"+id(n);
+    const pageLabel = (n:number) => itemName+" "+String(n).padStart(2,"0");
+    const chip = (name:string) => <button key={name} type="button" aria-pressed={selected===name} onClick={()=>{filter(name);setMapPage(null);}} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold" style={{background:selected===name?"var(--notebook-green)":"var(--notebook-tile)",color:selected===name?"white":"var(--notebook-ink)"}}>{name}</button>;
+    // Curated sample phrases from the supplied pages. Do not fabricate entries for other maps.
+    const phraseIndex: Record<string, [string,string][]> = {
+      "a1/1":[["How do you spell it?","Como se soletra?"],["It's spelled…","Soletre-se…"],["My name is Ana.","Meu nome é Ana."]],
+      "a1/2":[["How do you spell…?","Como se soletra…?"],["Spell it, please.","Soletre, por favor."],["It's spelled…","Soletre-se…"],["With a capital A","Com A maiúsculo"],["Double L","Dois L"],["Coffee","Café"],["Book","Livro"],["Name","Nome"],["Email","E-mail"],["City","Cidade"]],
+      "a2/1":[["I work every day.","Eu trabalho todo dia."],["She studies at night.","Ela estuda à noite."],["Water boils at 100°C.","A água ferve a 100°C."],["The sun rises in the east.","O sol nasce no leste."],["The bus leaves at 8.","O ônibus sai às 8."],["The class starts at 9.","A aula começa às 9."],["I drink coffee every morning.","Eu tomo café toda manhã."],["He lives in São Paulo.","Ele mora em São Paulo."],["We play soccer on Sundays.","Nós jogamos futebol aos domingos."],["My father works in a bank.","Meu pai trabalha em um banco."]],
+      "expressoes/1":[["What's up?","E aí?"],["Long time no see!","Quanto tempo!"],["How's it going?","Como vai?"],["Take care!","Se cuida!"],["See you around!","A gente se vê!"],["Welcome!","Bem-vindo(a)!"],["Make yourself at home.","Fique à vontade."],["My pleasure!","O prazer é meu!"],["Have fun!","Divirta-se!"],["Good luck!","Boa sorte!"]],
+      "frases/1":[["Hello, how are you?","Olá, como vai?"],["My name is…","Meu nome é…"],["Nice to meet you","Prazer em conhecer"],["Where are you from?","De onde você é?"],["I'm from Brazil","Sou do Brasil"],["What do you do?","O que você faz?"],["How old are you?","Quantos anos você tem?"],["This is my friend","Este é meu amigo"],["See you later","Até mais"],["Have a nice day","Tenha um bom dia"],["Good morning","Bom dia"],["Good afternoon","Boa tarde"],["Good evening","Boa noite"],["How are things?","Como vão as coisas?"],["Long time no see","Há quanto tempo"],["What's your name?","Qual é seu nome?"],["Where do you live?","Onde você mora?"],["Are you married?","Você é casado(a)?"],["Pleased to meet you","Encantado em conhecê-lo"],["Take care","Cuide-se"]]
+    };
+    const changePage = (n:number) => {setMapPage(n);setMapZoom(false); if(typeof window!=="undefined") window.scrollTo({top:0,behavior:"auto"});};
+    if(mapPage!==null){
+      const phrases = phraseIndex[folder+"/"+mapPage] || [];
+      return <main className="atlas flex min-h-dvh flex-col !pb-0">
+        <header className="sticky top-0 z-10 border-b px-4 py-3" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)"}}>
+          <div className="mx-auto flex max-w-[1000px] items-center justify-between gap-3"><h1 className="text-sm font-semibold">{label} · {pageLabel(mapPage)}</h1><button type="button" aria-label="Fechar mapa" onClick={()=>{setMapPage(null);setMapZoom(false);}} className="grid size-10 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}>✕</button></div>
+        </header>
+        <div className="mx-auto w-full max-w-[650px] flex-1 space-y-4 px-3 py-4 pb-24">
+          <button type="button" onClick={()=>setMapZoom(true)} className="block w-full overflow-hidden rounded-2xl border bg-white p-2" aria-label="Ampliar mapa">
+            <div className="relative grid min-h-40 place-items-center">
+              <p className="px-4 py-12 text-sm" style={{color:"var(--notebook-muted)"}}>Imagem original ainda não disponibilizada.</p>
+              <img key={asset(mapPage)} src={asset(mapPage)+".jpg"} alt={pageLabel(mapPage)} className="relative z-[1] w-full rounded-xl object-contain" style={{display:"none"}} onLoad={e=>{e.currentTarget.style.display="block"; const prev=e.currentTarget.previousElementSibling as HTMLElement|null;if(prev)prev.style.display="none";}} onError={e=>{const img=e.currentTarget;if(!img.src.endsWith(".png"))img.src=asset(mapPage)+".png";else img.style.display="none";}}/>
+            </div>
+          </button>
+          <p className="text-center text-xs" style={{color:"var(--notebook-muted)"}}>Toque na imagem para ampliar.</p>
+          <section className="space-y-3 rounded-[20px] bg-white p-4" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}>
+            <h2 className="font-display text-base font-extrabold">Ouvir e praticar{phrases.length?" · "+phrases.length+" frases":""}</h2>
+            <div className="flex items-center gap-2 rounded-xl p-3 text-xs" style={{background:"var(--notebook-tile)"}}><LockKeyhole size={16} className="shrink-0"/><span className="flex-1">Ouvir e repetir é do Plano Fluência.</span><button type="button" onClick={openFluency} className="rounded-full px-3 py-2 font-semibold text-white" style={{background:"var(--notebook-green)"}}>Liberar</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={openFluency} className="rounded-full px-4 py-2 text-xs font-semibold text-white" style={{background:"var(--notebook-green)"}}>▶ Ouvir tudo</button><button type="button" onClick={openFluency} className="rounded-full px-4 py-2 text-xs" style={{background:"var(--notebook-tile)"}}>Devagar</button></div>
+            {phrases.length ? phrases.map(([en,pt],i)=><div key={i} className="flex items-center gap-2 rounded-xl border p-3" style={{borderColor:"var(--notebook-line)"}}><div className="min-w-0 flex-1"><p lang="en" className="text-sm font-semibold">{en}</p><p className="text-xs" style={{color:"var(--notebook-muted)"}}>{pt}</p></div><button type="button" aria-label="Ouvir frase, Plano Fluência" onClick={openFluency} className="grid size-9 shrink-0 place-items-center rounded-full border"><Volume2 size={15}/></button><button type="button" aria-label="Repetir frase, Plano Fluência" onClick={openFluency} className="grid size-9 shrink-0 place-items-center rounded-full border"><Mic size={15}/></button></div>):<p className="text-sm" style={{color:"var(--notebook-muted)"}}>As frases deste material ainda estão sendo cadastradas.</p>}
+          </section>
+        </div>
+        <footer className="fixed inset-x-0 bottom-0 z-10 border-t p-2" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)",paddingBottom:"max(8px,env(safe-area-inset-bottom))"}}><div className="flex gap-2"><button type="button" disabled={mapPage<=1} onClick={()=>changePage(mapPage-1)} className="min-h-11 flex-1 rounded-full border bg-white text-sm font-semibold disabled:opacity-40">← Anterior</button><button type="button" disabled={mapPage>=count} onClick={()=>changePage(mapPage+1)} className="min-h-11 flex-1 rounded-full text-sm font-semibold text-white disabled:opacity-40" style={{background:"var(--notebook-green)"}}>Próximo →</button></div></footer>
+        <Dialog.Root open={mapZoom} onOpenChange={setMapZoom}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-40 bg-black/70"/><Dialog.Content className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-xl bg-white p-3"><div className="flex items-center justify-between gap-2 pb-2"><Dialog.Title className="text-sm font-semibold">{pageLabel(mapPage)}</Dialog.Title><Dialog.Close className="grid size-10 place-items-center rounded-full border" aria-label="Fechar ampliação">✕</Dialog.Close></div><Dialog.Description className="sr-only">Imagem em resolução original.</Dialog.Description><div className="flex-1 overflow-auto"><p className="text-center text-sm" style={{color:"var(--notebook-muted)"}}>A imagem será exibida aqui após o envio do arquivo original.</p><img key={asset(mapPage)} src={asset(mapPage)+".jpg"} alt={pageLabel(mapPage)} style={{display:"none",maxWidth:"none",width:"auto",height:"auto",minWidth:"100%"}} onLoad={e=>{e.currentTarget.style.display="block";const p=e.currentTarget.previousElementSibling as HTMLElement|null;if(p)p.style.display="none";}} onError={e=>{const img=e.currentTarget;if(!img.src.endsWith(".png"))img.src=asset(mapPage)+".png";else img.style.display="none";}}/></div></Dialog.Content></Dialog.Portal></Dialog.Root>
+        {fluencyModal}
+      </main>;
+    }
     return <main className="atlas min-h-dvh">
       <header className="text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
         <div className="mx-auto flex max-w-[790px] items-center gap-3 px-4 py-3">
-          <button type="button" aria-label="Voltar" onClick={()=>{filter("");navigate("");}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30"><ArrowLeft size={18}/></button>
+          <button type="button" aria-label="Voltar" onClick={()=>{filter("");setMapPage(null);navigate("");}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30"><ArrowLeft size={18}/></button>
           <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold">360 Mapas Falados</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>Os mapas do kit com áudio · Plano Fluência</p></div>
           <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} onClick={()=>setMuted(!muted)} className="grid size-10 place-items-center rounded-full border border-white/30">{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
         </div>
@@ -274,8 +316,8 @@ function Study() {
         <div><p className="mb-2 text-xs uppercase tracking-wide">Níveis</p><div className="flex flex-wrap gap-2">{levels.map(item=>chip(item[0]))}</div></div>
         <div><p className="mb-2 text-xs uppercase tracking-wide">Bônus</p><div className="flex gap-2 overflow-x-auto pb-2">{bonuses.map(item=>chip(item[0]))}</div></div>
         <h2 className="font-display text-xl font-extrabold">{label}</h2>
-        <div className="rounded-xl border border-dashed p-3 text-sm" style={{background:"var(--notebook-tile)",borderColor:"var(--notebook-shadow)"}}>Biblioteca em preparação: {count} páginas catalogadas. As imagens originais ainda não estão disponíveis nesta versão.</div>
-        <div className={level?"grid grid-cols-2 gap-3 sm:grid-cols-3":"grid grid-cols-2 gap-3 sm:grid-cols-4"}>{Array.from({length:count},(_,i)=><div key={i} className="overflow-hidden rounded-2xl bg-white" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><div className="grid place-items-center" style={{aspectRatio:level?"4/3":"3/4",background:"var(--notebook-tile)",color:"var(--notebook-muted)"}}><BookOpen size={27}/></div><div className="flex items-center justify-between gap-1 px-3 py-2 text-xs"><span>{level?"Mapa":"Página"} {String(i+1).padStart(2,"0")}</span><LockKeyhole size={12}/></div></div>)}</div>
+        <div className="rounded-xl border border-dashed p-3 text-sm" style={{background:"var(--notebook-tile)",borderColor:"var(--notebook-shadow)"}}>Biblioteca em preparação: {count} páginas catalogadas. As imagens e frases estão sendo disponibilizadas.</div>
+        <div className={bonus?"grid grid-cols-2 gap-3 sm:grid-cols-4":"grid grid-cols-2 gap-3 sm:grid-cols-3"}>{Array.from({length:count},(_,i)=><button type="button" key={folder+i} onClick={()=>changePage(i+1)} className="overflow-hidden rounded-2xl bg-white text-left focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><div className="relative grid place-items-center" style={{aspectRatio:bonus?"3/4":"4/3",background:"var(--notebook-tile)",color:"var(--notebook-muted)"}}><BookOpen size={27}/><img loading="lazy" decoding="async" src={asset(i+1)+"-thumb.webp"} alt={pageLabel(i+1)} className="absolute inset-0 h-full w-full object-contain bg-white" style={{visibility:"hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible";}} onError={e=>{e.currentTarget.style.visibility="hidden";}}/></div><div className="flex items-center justify-between gap-1 px-3 py-2 text-xs"><span>{pageLabel(i+1)}</span><Volume2 size={12}/></div></button>)}</div>
       </div>
       {fluencyModal}
     </main>;
@@ -349,7 +391,7 @@ function Study() {
     </header>
     {!section && <div className="notebook-home">
       <div className="notebook-grid">{sections.map(({title,detail,icon:Icon,premium})=>
-        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);if(title==="360 Mapas Falados")filter("");navigate(title);}}>
+        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);if(title==="360 Mapas Falados"){filter("");setMapPage(null);}navigate(title);}}>
           <span className="notebook-icon"><Icon size={21} strokeWidth={1.9}/></span>
           <strong>{title}</strong>
           {premium && <span className="notebook-plan"><LockKeyhole size={11}/> Plano Fluência</span>}
