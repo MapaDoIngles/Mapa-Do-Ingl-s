@@ -224,5 +224,17 @@
 .atlas button:disabled{opacity:.55;cursor:default}
 @media(min-width:600px){.notebook-card:nth-child(-n+4){min-height:153px}}
 @media(max-width:599px){.notebook-header-inner{padding:36px 18px 22px}.notebook-home,.notebook-content{padding:16px 14px 0}.notebook-grid{gap:11px}.notebook-card{padding:13px;min-height:145px;border-radius:17px}.notebook-card strong{font-size:15px}.notebook-description{font-size:12px}.notebook-icon{width:36px;height:36px;margin-bottom:8px}.notebook-content>section,.notebook-content>ol{padding:16px}}
-@media(max-width:340px){.notebook-grid{grid-template-columns:1fr}.notebook-card{min-height:0}.notebook-brand strong{font-size:13px}}
+/* Keep both columns on narrow phones; allow content to grow vertically. */
+@media(max-width:380px){
+  .notebook-home{padding-inline:clamp(8px,3vw,12px)}
+  .notebook-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .notebook-card{padding:11px 10px;min-height:145px;height:auto}
+  .notebook-card strong,.notebook-description{max-width:100%;overflow-wrap:break-word}
+  .notebook-card strong{font-size:15px;line-height:1.25}
+  .notebook-description{font-size:12px;line-height:1.5}
+  .notebook-plan{max-width:100%;white-space:normal}
+  .notebook-plan svg{flex-shrink:0}
+  .notebook-icon{flex-shrink:0}
+  .notebook-brand strong{font-size:13px}
+}
 @media(prefers-reduced-motion:reduce){.notebook-card{transition:none}}
