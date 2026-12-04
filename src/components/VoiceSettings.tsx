@@ -3,9 +3,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Check, Headphones, Play, Smartphone, Volume2, X } from "lucide-react";
 
 type Language = "en" | "pt";
-type Preferences = { en: string; pt: string; pace: "normal" | "calm" };
-const storageKey = "mdi-voice-preferences-v1";
-const defaults: Preferences = {en:"",pt:"",pace:"normal"};
+type Preferences = { source: "alfred" | "device"; en: string; pt: string; pace: "normal" | "calm" };
+const storageKey = "mdi-voice-preferences-v2";
+const defaults: Preferences = {source:"alfred",en:"",pt:"",pace:"normal"};
 let inMemory: Preferences = {...defaults};
 export function getVoicePreferences(): Preferences {
   if(typeof window==="undefined")return {...defaults};
@@ -13,7 +13,7 @@ export function getVoicePreferences(): Preferences {
     const raw=window.localStorage.getItem(storageKey);
     if(raw){
       const p=JSON.parse(raw);
-      inMemory={en:typeof p.en==="string"?p.en:"",pt:typeof p.pt==="string"?p.pt:"",pace:p.pace==="calm"?"calm":"normal"};
+      inMemory={source:p.source==="device"?"device":"alfred",en:typeof p.en==="string"?p.en:"",pt:typeof p.pt==="string"?p.pt:"",pace:p.pace==="calm"?"calm":"normal"};
     }
   }catch{/* settings still work in this session */}
   return {...inMemory};
@@ -30,13 +30,28 @@ function languageVoices(voices:SpeechSynthesisVoice[],lang:Language){
   const score=(v:SpeechSynthesisVoice)=>(v.lang.toLowerCase().replace(/_/g,"-")===preferred?100:0)+(/natural|neural|premium|enhanced/i.test(v.name)?20:0)+(v.default?5:0)+(v.localService?1:0);
   return voices.filter(v=>v.lang.toLowerCase().startsWith(lang)).sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));
 }
+// Web Speech does not expose a gender attribute. Use recognizable male voice names only.
+function maleVoice(v:SpeechSynthesisVoice,lang:Language){
+  const name=v.name;
+  if(/\bfemale\b/i.test(name))return false;
+  if(/\bmale\b/i.test(name))return true;
+  return lang==="en"?/\b(david|mark|guy|ryan|george|daniel|james|aaron|fred|tom|alex|arthur|oliver|brian|eric|christopher|roger|matthew|andrew|mike|william|liam|jason|stefan|rishi|reed|rocko|eddy)\b/i.test(name):/\b(daniel|antonio|antônio|duarte|ricardo|felipe|joão|joao|paulo|carlos|thiago|fabio|fábio)\b/i.test(name);
+}
+function alfredVoice(voices:SpeechSynthesisVoice[],lang:Language){
+  return languageVoices(voices,lang).filter(v=>maleVoice(v,lang))[0];
+}
 export function stopVoice(){try{if(typeof window!=="undefined")window.speechSynthesis?.cancel();}catch{/* browser audio is optional */}}
 export function playConfiguredVoice(text:string,lang:Language="en",rate=1,onError?:(message:string)=>void,override?:string){
   try{
     if(typeof window==="undefined"||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")throw Error();
     const p=getVoicePreferences(), options=languageVoices(availableVoices(),lang);
     const id=override===undefined?p[lang]:override;
-    const voice=options.find(v=>v.voiceURI===id)||options[0];
+    const useAlfred=override===undefined&&p.source==="alfred";
+    const voice=useAlfred?alfredVoice(options,lang):options.find(v=>v.voiceURI===id)||options[0];
+    if(useAlfred&&!voice){
+      onError?.("Nenhuma voz masculina compatível foi encontrada. Ative uma voz masculina nas configurações do sistema ou selecione Voz do aparelho nos ajustes.");
+      return;
+    }
     const u=new SpeechSynthesisUtterance(text);
     u.lang=voice?.lang||(lang==="en"?"en-US":"pt-BR");
     if(voice)u.voice=voice;
@@ -46,7 +61,7 @@ export function playConfiguredVoice(text:string,lang:Language="en",rate=1,onErro
   }catch{onError?.("O áudio não está disponível neste navegador.");}
 }
 const green="var(--notebook-green)",dark="var(--notebook-green-dark)",muted="var(--notebook-muted)",tile="var(--notebook-tile)";
-const sample={en:"Hello! I am your English teacher. Let's practice together.",pt:"Olá! Vamos praticar inglês juntos, no seu ritmo."};
+const sample={en:"Hello! I am Alfred, your English teacher. Let's practice together.",pt:"Olá! Eu sou Alfred, seu professor. Vamos praticar inglês juntos, no seu ritmo."};
 export default function VoiceSettings({className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10",size=18}:{className?:string;size?:number}){
   const [open,setOpen]=useState(false);
   const [prefs,setPrefs]=useState<Preferences>(defaults);
@@ -91,14 +106,15 @@ export default function VoiceSettings({className="grid size-10 shrink-0 place-it
         </header>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
           <div className="space-y-2">
-            <div aria-disabled="true" className="flex items-center gap-3 rounded-[18px] border p-3" style={{borderColor:"var(--notebook-line)"}}>
-              <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:tile,color:green}}><Headphones size={19}/></span><span><strong className="block text-xs">Voz natural do Alex</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>Voz dedicada em preparação. Ainda não há gravação ou serviço conectado.</small></span>
-            </div>
-            <div className="flex items-center gap-3 rounded-[18px] border p-3" style={selection(true)}><span className="grid size-10 shrink-0 place-items-center rounded-full bg-white" style={{color:green}}><Smartphone size={19}/></span><span className="flex-1"><strong className="block text-xs">Voz do aparelho</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>Use as vozes disponíveis neste dispositivo. Algumas funcionam sem internet.</small></span><Check size={17} style={{color:green}}/></div>
-            <button type="button" onClick={()=>preview("en")} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full border text-xs font-semibold" style={{boxShadow:"0 2px 0 var(--notebook-shadow)"}}><Play size={13} fill="currentColor"/> Ouvir a voz selecionada</button>
+            <button type="button" aria-pressed={prefs.source==="alfred"} onClick={()=>{stopVoice();change({...prefs,source:"alfred"});}} className="flex w-full items-center gap-3 rounded-[18px] border p-3 text-left" style={selection(prefs.source==="alfred")}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:green,color:"white"}}><Headphones size={19}/></span><span className="flex-1"><strong className="block text-xs">Voz do Alfred</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>Voz masculina padrão do professor. Usa uma voz compatível do aparelho enquanto a voz dedicada é preparada.</small></span>{prefs.source==="alfred"&&<Check size={17} style={{color:green}}/>}
+            </button>
+            <button type="button" aria-pressed={prefs.source==="device"} onClick={()=>{stopVoice();change({...prefs,source:"device"});}} className="flex w-full items-center gap-3 rounded-[18px] border p-3 text-left" style={selection(prefs.source==="device")}><span className="grid size-10 shrink-0 place-items-center rounded-full bg-white" style={{color:green}}><Smartphone size={19}/></span><span className="flex-1"><strong className="block text-xs">Voz do aparelho</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>Escolha outras vozes disponíveis neste dispositivo.</small></span>{prefs.source==="device"&&<Check size={17} style={{color:green}}/>}</button>
+            <button type="button" onClick={()=>preview("en")} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full border text-xs font-semibold" style={{boxShadow:"0 2px 0 var(--notebook-shadow)"}}><Play size={13} fill="currentColor"/> {prefs.source==="alfred"?"Ouvir a voz do Alfred":"Ouvir a voz selecionada"}</button>
+            {prefs.source==="alfred"&&<p className="text-[11px] leading-relaxed" style={{color:muted}}>{alfredVoice(voices,"en")?"Inglês: "+alfredVoice(voices,"en")!.name:"A voz masculina depende das vozes instaladas no aparelho."} {alfredVoice(voices,"pt")?"Português: "+alfredVoice(voices,"pt")!.name+".":""} A voz dedicada ainda não foi conectada.</p>}
           </div>
-          <div className="border-t pt-3" style={{borderColor:"var(--notebook-line)"}}>{voiceList("en","🇺🇸 Voz do aparelho: inglês")}</div>
-          {voiceList("pt","🇧🇷 Voz do aparelho: português")}
+          {prefs.source==="device"&&<><div className="border-t pt-3" style={{borderColor:"var(--notebook-line)"}}>{voiceList("en","🇺🇸 Voz do aparelho: inglês")}</div>
+          {voiceList("pt","🇧🇷 Voz do aparelho: português")}</>}
           <section><h3 className="mb-2 text-xs font-bold">Ritmo da fala</h3><div className="grid grid-cols-2 gap-2">{(["normal","calm"] as const).map(p=><button key={p} type="button" aria-pressed={prefs.pace===p} onClick={()=>change({...prefs,pace:p})} className="min-h-10 rounded-[13px] border text-xs font-semibold" style={selection(prefs.pace===p)}>{p==="normal"?"Normal":"Mais calmo"}</button>)}</div></section>
           {notice&&<p role="status" className="text-xs" style={{color:muted}}>{notice}</p>}
         </div>
