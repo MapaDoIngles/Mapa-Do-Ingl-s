@@ -1,4 +1,5 @@
 import { askTeacher } from "../lib/teacher";
+import * as Dialog from "@radix-ui/react-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
@@ -89,6 +90,8 @@ function Study() {
   const [introVisible, setIntroVisible] = useState(0);
   const [replyVisible, setReplyVisible] = useState(0);
   const [chatMenu, setChatMenu] = useState(false);
+  const [fluencyOpen, setFluencyOpen] = useState(false);
+  const fluencyTrigger = useRef<HTMLElement|null>(null);
   const chatScroll = useRef<HTMLDivElement>(null);
   async function send(value = draft) {
     const content = value.trim();
@@ -213,6 +216,41 @@ function Study() {
       </div>
     </main>;
   }
+  function openFluency() {
+    fluencyTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setFluencyOpen(true);
+  }
+  const fluencyModal = <Dialog.Root open={fluencyOpen} onOpenChange={setFluencyOpen}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[3px]" />
+      <Dialog.Content
+        className="fixed left-1/2 top-1/2 z-[51] max-h-[calc(100dvh-24px)] w-[calc(100%-32px)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] bg-white p-6 text-[13px] leading-relaxed outline-none"
+        style={{color:"oklch(0.28 0.045 190)",boxShadow:"0 4px 0 oklch(0.82 0.045 151),0 18px 60px oklch(0.29 0.045 190 / .18)"}}
+        onCloseAutoFocus={e=>{e.preventDefault();fluencyTrigger.current?.focus();}}
+      >
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]" style={{color:"oklch(0.38 0.055 181)"}}>Plano Fluência</p>
+        <Dialog.Title className="mt-1 font-display text-[19px] font-extrabold leading-tight">Converse com o professor por voz</Dialog.Title>
+        <Dialog.Description className="sr-only">Conheça os recursos previstos para o Plano Fluência. Compra e ativação ainda estão em preparação.</Dialog.Description>
+        <ul className="mt-4 space-y-2.5">
+          <li className="flex items-start gap-2"><span aria-hidden="true">🎙️</span><span><strong>Fale em vez de digitar.</strong> O professor ouve, corrige e responde.</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🔊</span><span><strong>Ele responde falando</strong>, com voz americana no inglês e brasileira na explicação.</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🎧</span><span><strong>Modo conversa:</strong> o microfone reabre sozinho, como uma ligação.</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🗺️</span><span><strong>Mapas do Inglês Falado</strong> — gonna, wanna, entonação, reações e expressões naturais.</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">📚</span><span><strong>360 mapas falados</strong> — os mapas do kit com áudio: ouça cada frase e pratique.</span></li>
+        </ul>
+        <div className="mt-5">
+          <label htmlFor="fluency-preview-key" className="block text-xs font-semibold">Já comprou? Digite a chave do seu PDF</label>
+          <div className="mt-2 flex items-center gap-2">
+            <input id="fluency-preview-key" type="password" placeholder="Chave" disabled className="min-h-10 min-w-0 flex-1 rounded-full border border-black/15 px-3 text-sm disabled:bg-black/[.025]" />
+            <button type="button" disabled className="min-h-10 shrink-0 rounded-full px-4 font-semibold text-white opacity-60" style={{background:"oklch(0.38 0.055 181)"}}>Liberar</button>
+          </div>
+          <button type="button" disabled className="mt-3 min-h-10 w-full rounded-full border border-black/15 px-3 font-semibold opacity-70" style={{boxShadow:"0 2px 0 oklch(0.82 0.045 151)"}}>Ainda não tenho — quero conhecer</button>
+          <p className="mt-2 text-center text-[11px] leading-snug" style={{color:"oklch(0.47 0.026 177)"}}>Compra, ativação e recursos de voz em preparação.</p>
+        </div>
+        <Dialog.Close asChild><button type="button" className="mt-2 min-h-10 w-full rounded-full text-xs hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2" style={{color:"oklch(0.47 0.026 177)"}}>Agora não</button></Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
   if (chatActive) {
     const greetings = [
       "Oi! Que bom te ver por aqui. Bora praticar um pouco?",
@@ -250,15 +288,16 @@ function Study() {
       <footer className="shrink-0 border-t" style={{borderColor:"var(--notebook-line)",background:"var(--notebook-paper)",paddingBottom:"env(safe-area-inset-bottom)"}}>
         <div className="mx-auto max-w-[900px] px-3 py-2">
           {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><label className="block">Chave de acesso do aluno<input type="password" className="mt-1 block w-full rounded-lg border p-2 text-base" value={access} onChange={e=>setAccess(e.target.value)}/></label><p>A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">Concluir</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">Aula guiada</button></div></div>}
-          <button type="button" onClick={()=>navigate("Conversa por voz")} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>🎙 Converse por voz · 🔒 Plano Fluência</button>
+          <button type="button" onClick={openFluency} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>🎙 Converse por voz · 🔒 Plano Fluência</button>
           <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
             <button type="button" aria-label="Opções e chave de acesso" aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
             <textarea rows={1} aria-label="Mensagem" placeholder="Escreva em inglês ou em português..." maxLength={5000} disabled={pending} value={draft} onChange={e=>write(e.target.value)} className="min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border bg-white px-4 py-3 text-base leading-tight" />
-            <button type="button" aria-label="Conversa por voz, Plano Fluência" onClick={()=>navigate("Conversa por voz")} className="relative grid size-10 shrink-0 place-items-center"><Mic size={19}/><LockKeyhole size={10} className="absolute right-0 top-0"/></button>
+            <button type="button" aria-label="Conversa por voz, Plano Fluência" onClick={openFluency} className="relative grid size-10 shrink-0 place-items-center"><Mic size={19}/><LockKeyhole size={10} className="absolute right-0 top-0"/></button>
             <button type="submit" aria-label="Enviar mensagem" disabled={pending || revealing || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{background:"var(--notebook-green)"}}><ArrowRight size={20}/></button>
           </form>
         </div>
       </footer>
+      {fluencyModal}
     </main>;
   }
   return <main className="atlas">
@@ -311,7 +350,7 @@ function Study() {
     </> : <><p>{answers.join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
       <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step].text}</h2><p>Exemplo · {exercises[step].example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
       <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
-      <button className={button} onClick={() => navigate("Conversa por voz")}>🔒 Conversar por voz</button></>}</>}</section>}
+      <button className={button} onClick={openFluency}>🔒 Conversar por voz</button></>}</>}</section>}
     {section === "Treino de Fala" && <section className="space-y-5 rounded-2xl border p-6"><p>Expressão {card+1} de {cards.length}</p>
       <h2 className="text-3xl font-semibold" lang="en">{cards[card][0]}</h2><p>{cards[card][1]}</p>
       <div className="flex flex-wrap gap-2">{[[1,"Ouvir"],[0.7,"Ouvir devagar"]].map(([rate,label]) => <button key={label} className={button} onClick={() => listen(Number(rate))}>{label}</button>)}</div>
@@ -321,5 +360,6 @@ function Study() {
       <div className="grid gap-3 sm:grid-cols-2">{prompts.filter(([name]) => !category || name===category).flatMap(([name, prompt]) => topics.map(topic => ({name, text:prompt+" "+topic+"."}))).filter(item => item.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(item => <button key={item.text} className={button} onClick={() => {write(item.text);showLesson(false);navigate("O Professor")}}><small className="block text-primary">{item.name}</small>{item.text}</button>)}</div></section>}
     {section === "Guia de Uso" && <ol className="list-decimal space-y-4 pl-6"><li>Escolha um mapa do seu material e leia os exemplos por dois minutos.</li><li>Use o questionário do professor para definir seu objetivo.</li><li>Escolha um comando para preparar sua pergunta sobre o tema.</li><li>No Treino de Fala, ouça uma expressão e repita em voz alta. Use a velocidade lenta quando precisar.</li><li>Reserve oito minutos para praticar e anote uma expressão para revisar amanhã.</li></ol>}
     </div>}
+    {fluencyModal}
   </main>;
 }
