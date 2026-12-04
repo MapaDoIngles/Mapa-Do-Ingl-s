@@ -40,7 +40,7 @@ export function playConfiguredVoice(text:string,lang:Language="en",rate=1,onErro
     const u=new SpeechSynthesisUtterance(text);
     u.lang=voice?.lang||(lang==="en"?"en-US":"pt-BR");
     if(voice)u.voice=voice;
-    u.rate=rate*(p.pace==="calm"?.85:1);
+    u.rate=rate*(p.pace === "calm" ? 0.85 : 1);
     u.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")onError?.("Não foi possível reproduzir esta voz. Experimente outra voz do aparelho.");};
     stopVoice();window.speechSynthesis.speak(u);
   }catch{onError?.("O áudio não está disponível neste navegador.");}
@@ -84,7 +84,7 @@ export default function VoiceSettings({className="grid size-10 shrink-0 place-it
     <Dialog.Trigger asChild><button type="button" className={className} aria-label="Ajustes de voz do professor"><Volume2 size={size}/></button></Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[3px]"/>
-      <Dialog.Content className="fixed left-1/2 top-1/2 z-[61] flex max-h-[calc(100dvh-24px)] w-[calc(100%-32px)] max-w-[390px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[22px] bg-white outline-none" style={{color:"var(--notebook-ink)",boxShadow:"0 4px 0 var(--notebook-shadow),0 18px 50px rgba(0,0,0,.20)"}}>
+      <Dialog.Content className="voice-settings-dialog fixed left-1/2 top-1/2 z-[61] flex max-h-[calc(100dvh-24px)] w-[calc(100%-32px)] max-w-[390px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[22px] bg-white outline-none" style={{color:"var(--notebook-ink)",boxShadow:"0 4px 0 var(--notebook-shadow),0 18px 50px rgba(0,0,0,.20)"}}>
         <header className="flex shrink-0 items-start justify-between gap-3 border-b p-4" style={{borderColor:"var(--notebook-line)"}}>
           <div><p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{color:green}}>Ajustes</p><Dialog.Title className="font-display text-lg font-extrabold leading-tight">Voz do professor</Dialog.Title><Dialog.Description className="mt-1 text-xs" style={{color:muted}}>Vale para o treino de fala e os recursos de voz quando disponíveis.</Dialog.Description></div>
           <Dialog.Close asChild><button type="button" aria-label="Fechar ajustes" className="grid size-9 shrink-0 place-items-center rounded-full" style={{background:tile}}><X size={17}/></button></Dialog.Close>
