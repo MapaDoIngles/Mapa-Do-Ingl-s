@@ -1,3 +1,4 @@
+import VoiceSettings, { playConfiguredVoice } from "../components/VoiceSettings";
 import { askTeacher } from "../lib/teacher";
 import * as Dialog from "@radix-ui/react-dialog";
 import { createFileRoute } from "@tanstack/react-router";
@@ -6,7 +7,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 const SpeechPractice = lazy(() => import("../components/SpeechPractice"));
 const CommandsPage = lazy(() => import("../components/CommandsPage"));
 const UsageGuide = lazy(() => import("../components/UsageGuide"));
-import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
+import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Área de estudos · Mapa do Inglês" }] }),
@@ -88,7 +89,6 @@ function Study() {
   const [query, search] = useState("");
   const [card, selectCard] = useState(0);
   const [notice, notify] = useState("");
-  const [muted, setMuted] = useState(false);
   const [backupNotice, setBackupNotice] = useState("");
   const backupInput = useRef<HTMLInputElement>(null);
   function navigate(title: string) {
@@ -100,14 +100,7 @@ function Study() {
     try { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); } catch { /* Audio may be unavailable on desktop. */ }
   }
   function listen(rate: number) {
-    if (muted) return notify("Ative o som no cabeçalho para ouvir.");
-    if (!("speechSynthesis" in window)) return notify("A leitura em voz alta está indisponível neste navegador.");
-    speechSynthesis.cancel();
-    const phrase = new SpeechSynthesisUtterance(cards[card]![0]);
-    phrase.lang = "en-US";
-    phrase.rate = rate;
-    phrase.onerror = () => notify("O aparelho não conseguiu reproduzir o áudio.");
-    speechSynthesis.speak(phrase);
+    playConfiguredVoice(cards[card]![0],"en",rate,notify);
   }
   const [access, setAccess] = useState("");
   const [messages, setMessages] = useState<Array<{role:"assistant"|"user";content:string}>>([]);
@@ -225,6 +218,7 @@ function Study() {
             <h1 className="font-display text-base font-extrabold leading-tight">Alex, seu professor</h1>
             <p className="text-[11px] leading-relaxed" style={{color:"var(--notebook-gold)"}}>Vamos nos conhecer primeiro</p>
           </div>
+          <div className="ml-auto"><VoiceSettings/></div>
         </div>
       </header>
       <div className="mx-auto w-full max-w-[468px] px-4 pt-5 sm:pt-6">
@@ -280,17 +274,17 @@ function Study() {
   </Dialog.Root>;
   if (section === "Guia de Uso") {
     return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando guia…</p></main>}>
-      <UsageGuide onBack={()=>navigate("")} muted={muted} onMute={()=>{try{if(!muted&&typeof window!=="undefined")window.speechSynthesis?.cancel();}catch{/* Optional audio. */}setMuted(v=>!v);}}/>
+      <UsageGuide onBack={()=>navigate("")}/>
     </Suspense>;
   }
   if (section === "200 Comandos") {
     return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando comandos…</p></main>}>
-      <CommandsPage onBack={()=>navigate("")} onUse={value=>{write(value);showLesson(false);navigate("O Professor");}} muted={muted} onMute={()=>{try{if(!muted&&typeof window!=="undefined")window.speechSynthesis?.cancel();}catch{/* Optional audio. */}setMuted(v=>!v);}}/>
+      <CommandsPage onBack={()=>navigate("")} onUse={value=>{write(value);showLesson(false);navigate("O Professor");}}/>
     </Suspense>;
   }
   if (section === "Treino de Fala") {
     return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando treino de fala…</p></main>}>
-      <SpeechPractice onBack={()=>navigate("")} muted={muted} onMute={()=>setMuted(v=>!v)}/>
+      <SpeechPractice onBack={()=>navigate("")}/>
     </Suspense>;
   }
   if (section === "Mapas do Inglês Falado") {
@@ -300,7 +294,7 @@ function Study() {
         <div className="mx-auto flex max-w-[620px] items-center gap-2.5 px-4 py-2.5">
           <button type="button" aria-label="Voltar ao início" onClick={()=>{navigate("");window.scrollTo({top:0,behavior:"auto"});}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={17}/></button>
           <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Mapas do Inglês Falado</h1><p className="mt-0.5 text-[11px] leading-tight" style={{color:"var(--notebook-gold)"}}>16 mapas exclusivos do Plano Fluência</p></div>
-          <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{try { if(!muted && typeof window!=="undefined")window.speechSynthesis?.cancel(); } catch { /* Audio is optional. */ } setMuted(!muted);}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10">{muted?<VolumeX size={17}/>:<Volume2 size={17}/>}</button>
+          <VoiceSettings/>
         </div>
       </header>
       <div className="mx-auto max-w-[620px] space-y-3 px-3 pb-8 pt-4 sm:px-4">
@@ -957,7 +951,7 @@ function Study() {
       const phrases = phraseIndex[folder+"/"+mapPage] || [];
       return <main className="atlas flex min-h-dvh flex-col !pb-0">
         <header className="sticky top-0 z-10 border-b px-4 py-3" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)"}}>
-          <div className="mx-auto flex max-w-[1000px] items-center justify-between gap-3"><h1 className="text-sm font-semibold">{label} · {pageLabel(mapPage)}</h1><button type="button" aria-label="Fechar mapa" onClick={()=>{setMapPage(null);setMapZoom(false);}} className="grid size-10 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}>✕</button></div>
+          <div className="mx-auto flex max-w-[1000px] items-center justify-between gap-3"><h1 className="min-w-0 flex-1 text-sm font-semibold">{label} · {pageLabel(mapPage)}</h1><VoiceSettings className="grid size-10 shrink-0 place-items-center rounded-full border"/><button type="button" aria-label="Fechar mapa" onClick={()=>{setMapPage(null);setMapZoom(false);}} className="grid size-10 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}>✕</button></div>
         </header>
         <div className="mx-auto w-full max-w-[650px] flex-1 space-y-4 px-3 py-4 pb-24">
           <button type="button" onClick={()=>setMapZoom(true)} className="block w-full overflow-hidden rounded-2xl border bg-white p-2" aria-label="Ampliar mapa">
@@ -984,7 +978,7 @@ function Study() {
         <div className="mx-auto flex max-w-[790px] items-center gap-3 px-4 py-3">
           <button type="button" aria-label="Voltar" onClick={()=>{filter("");setMapPage(null);navigate("");}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30"><ArrowLeft size={18}/></button>
           <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold">360 Mapas Falados</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>Os mapas do kit com áudio · Plano Fluência</p></div>
-          <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} onClick={()=>setMuted(!muted)} className="grid size-10 place-items-center rounded-full border border-white/30">{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+          <VoiceSettings/>
         </div>
       </header>
       <div className="mx-auto max-w-[790px] space-y-4 px-4 py-5">
@@ -1020,6 +1014,7 @@ function Study() {
           <button type="button" aria-label="Voltar ao início" onClick={()=>navigate("")} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
           <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Alex, seu professor</h1><p className="text-[10px] leading-tight sm:text-xs" style={{color:"var(--notebook-gold)"}}>Explica em português, corrige com jeito</p></div>
           <button type="button" disabled={pending} onClick={()=>{answer([]);resetChat();}} className="shrink-0 rounded-full bg-white px-3 py-2 text-[11px] font-semibold" style={{color:"var(--notebook-ink)"}}>Editar meu perfil</button>
+          <VoiceSettings className="grid size-9 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10" size={16}/>
           <button type="button" aria-label="Nova conversa" disabled={pending} onClick={resetChat} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><RotateCcw size={16}/></button>
         </div>
       </header>
@@ -1058,7 +1053,7 @@ function Study() {
             <span><strong>Professor com IA</strong><small>Mapa do Inglês</small></span>
           </button>
           <div className="notebook-actions">
-            <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={()=>{try { if (!muted && typeof window!=="undefined") window.speechSynthesis?.cancel(); } catch { /* Audio is optional. */ } setMuted(!muted);}}>{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+            <VoiceSettings className=""/>
             <button type="button" aria-label={section?"Voltar ao início":"Guia de uso"} onClick={()=>navigate(section?"":"Guia de Uso")}>{section?<ArrowLeft size={18}/>:<CircleHelp size={18}/>}</button>
           </div>
         </div>
