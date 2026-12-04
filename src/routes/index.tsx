@@ -1,7 +1,7 @@
 import { askTeacher } from "../lib/teacher";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check } from "lucide-react";
+import { GraduationCap, BookOpen, LockKeyhole, FileAudio, MessageSquare, Mic, Sun, List, Volume2, VolumeX, ArrowLeft, CircleHelp, Check, ArrowRight, RotateCcw, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Área de estudos · Mapa do Inglês" }] }),
@@ -85,26 +85,34 @@ function Study() {
   const [messages, setMessages] = useState<Array<{role:"assistant"|"user";content:string}>>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  async function send() {
-    const content = draft.trim();
+  const [pendingText, setPendingText] = useState("");
+  const [introVisible, setIntroVisible] = useState(0);
+  const [replyVisible, setReplyVisible] = useState(0);
+  const [chatMenu, setChatMenu] = useState(false);
+  const chatScroll = useRef<HTMLDivElement>(null);
+  async function send(value = draft) {
+    const content = value.trim();
     if (!content || pending) return;
+    if (!access.trim()) {write(content);setChatMenu(true);setError("Informe sua chave de acesso para conversar com o professor.");return;}
+    setIntroVisible(4);setPendingText(content);
     const history = [...messages, {role:"user" as const, content}];
     setPending(true);
     setError("");
     try {
       const result = await askTeacher({data:{access, profile:answers, messages:history.slice(-16)}});
       if (result.answer) {
+        setReplyVisible(0);
         setMessages([...history, {role:"assistant",content:result.answer}]);
         write("");
       } else setError(result.error || "Tente novamente.");
     } catch { setError("Falha de conexão. Tente novamente."); }
-    finally {setPending(false);}
+    finally {setPending(false);setPendingText("");}
   }
   const [ready, setReady] = useState(false);
   const [step, setStep] = useState(0);
   const [attempt, setAttempt] = useState("");
   const [hint, setHint] = useState("");
-  const [lesson, showLesson] = useState(true);
+  const [lesson, showLesson] = useState(false);
   const exercises = [
     {text:"Como você diria seu nome?", example:"My name is Ana.", pattern:/^(my name is|my name's|i am|i'm) [a-zÀ-ÿ][a-zÀ-ÿ '-]*[.!]?$/i, tip:"Comece com My name is e escreva seu nome."},
     {text:"Como você diria que é do Brasil?", example:"I'm from Brazil.", pattern:/^(i am|i'm) from brazil[.!]?$/i, tip:"Use I am from ou I'm from antes do país."},
@@ -152,6 +160,28 @@ function Study() {
   }
   const question = questions[answers.length];
   const premium = sections.some(item => item.title === section && item.premium) || section === "Conversa por voz";
+  const chatActive = section === "O Professor" && !question && !lesson;
+  const lastReply = messages[messages.length-1];
+  const splitReply = (value:string) => value.split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+  const replyParts = lastReply?.role==="assistant" ? splitReply(lastReply.content) : [];
+  useEffect(()=>{
+    if (!chatActive || introVisible>=4) return;
+    const timer = window.setTimeout(()=>setIntroVisible(n=>n+1), introVisible===0?650:950);
+    return ()=>window.clearTimeout(timer);
+  },[chatActive,introVisible]);
+  useEffect(()=>{
+    if (!chatActive || replyVisible>=replyParts.length) return;
+    const timer = window.setTimeout(()=>setReplyVisible(n=>n+1),750);
+    return ()=>window.clearTimeout(timer);
+  },[chatActive,replyVisible,replyParts.length,lastReply]);
+  useEffect(()=>{
+    if(chatScroll.current) chatScroll.current.scrollTop=chatScroll.current.scrollHeight;
+  },[chatActive,introVisible,replyVisible,messages,pending,pendingText,chatMenu]);
+  function resetChat() {
+    if(pending) return;
+    if(messages.length && !window.confirm("Iniciar uma nova conversa? As mensagens atuais serão apagadas.")) return;
+    setMessages([]);setIntroVisible(0);setReplyVisible(0);write("");setError("");
+  }
   // Display the reference wording without changing saved profile values.
   if (section === "O Professor" && question) {
     const firstLabels = ["Nada", "Entendo, mas não falo", "Me viro", "Bastante"];
@@ -183,6 +213,54 @@ function Study() {
       </div>
     </main>;
   }
+  if (chatActive) {
+    const greetings = [
+      "Oi! Que bom te ver por aqui. Bora praticar um pouco?",
+      answers[0]==="Estou começando" ? "Como você está começando, vou traduzir tudo e usar frases bem curtas." :
+        answers[0]==="Entendo, mas não falo" ? "Vamos praticar frases simples para você ganhar confiança na hora de falar." :
+        "Vou adaptar as perguntas ao seu nível e ajudar você a falar com mais naturalidade.",
+      answers[1]==="Trabalho" ? "Vou puxar os exemplos para reunião, e-mail e conversa de trabalho." :
+        answers[1]==="Viagem" || answers[1]==="Morar fora" ? "Vamos usar situações de viagem e do dia a dia para praticar." :
+        "Vou usar exemplos ligados ao seu objetivo de estudo.",
+      "Por onde você quer começar?"
+    ];
+    const suggestions = ["Presente simples: sua rotina","Falando da família","Can e can't: o que você consegue","Se apresentar em inglês"];
+    const revealing = replyVisible<replyParts.length;
+    const typing = introVisible<4 || pending || revealing;
+    const bubble = (content:string, user:boolean, key:string) => <div key={key} className={`w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[14px] leading-relaxed shadow-sm ${user?"self-end rounded-br-sm":"self-start rounded-bl-sm"}`} style={{background:user?"var(--notebook-green)":"var(--notebook-white)",color:user?"var(--notebook-white)":"var(--notebook-ink)",overflowWrap:"anywhere"}}>{content}</div>;
+    return <main className="atlas teacher-chat flex h-dvh min-h-0 flex-col overflow-hidden !pb-0">
+      <header className="shrink-0 text-white shadow-md" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
+        <div className="mx-auto flex min-h-14 max-w-[900px] items-center gap-2 px-3 py-2">
+          <button type="button" aria-label="Voltar ao início" onClick={()=>navigate("")} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Alex, seu professor</h1><p className="text-[10px] leading-tight sm:text-xs" style={{color:"var(--notebook-gold)"}}>Explica em português, corrige com jeito</p></div>
+          <button type="button" disabled={pending} onClick={()=>{answer([]);resetChat();}} className="shrink-0 rounded-full bg-white px-3 py-2 text-[11px] font-semibold" style={{color:"var(--notebook-ink)"}}>Editar meu perfil</button>
+          <button type="button" aria-label="Nova conversa" disabled={pending} onClick={resetChat} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><RotateCcw size={16}/></button>
+        </div>
+      </header>
+      <div ref={chatScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex max-w-[900px] flex-col gap-2.5 px-4 py-4" aria-live="polite">
+          {greetings.slice(0,introVisible).map((message,i)=>bubble(message,false,"intro"+i))}
+          {introVisible===4 && messages.length===0 && !pending && <div className="flex flex-wrap gap-2">{suggestions.map(topic=><button key={topic} type="button" onClick={()=>void send(topic)} className="rounded-full px-3 py-2 text-left text-xs font-semibold" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>{topic}</button>)}</div>}
+          {messages.flatMap((message,i)=>message.role==="user"?[bubble(message.content,true,"user"+i)]:splitReply(message.content).slice(0,i===messages.length-1?replyVisible:undefined).map((part,j)=>bubble(part,false,"reply"+i+"-"+j)))}
+          {pendingText && bubble(pendingText,true,"pending-user")}
+          {typing && <div role="status" aria-label="Alex está digitando" className="flex w-fit items-center gap-1.5 self-start rounded-2xl bg-white px-4 py-4 shadow-sm">{[0,1,2].map(i=><span key={i} className="size-2 rounded-full motion-safe:animate-bounce" style={{background:"var(--notebook-muted)",animationDelay:i*150+"ms"}}/>)}</div>}
+          {error && <p role="alert" className="rounded-xl border bg-white p-3 text-xs">{error}</p>}
+        </div>
+      </div>
+      <footer className="shrink-0 border-t" style={{borderColor:"var(--notebook-line)",background:"var(--notebook-paper)",paddingBottom:"env(safe-area-inset-bottom)"}}>
+        <div className="mx-auto max-w-[900px] px-3 py-2">
+          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><label className="block">Chave de acesso do aluno<input type="password" className="mt-1 block w-full rounded-lg border p-2 text-base" value={access} onChange={e=>setAccess(e.target.value)}/></label><p>A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">Concluir</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">Aula guiada</button></div></div>}
+          <button type="button" onClick={()=>navigate("Conversa por voz")} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>🎙 Converse por voz · 🔒 Plano Fluência</button>
+          <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
+            <button type="button" aria-label="Opções e chave de acesso" aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
+            <textarea rows={1} aria-label="Mensagem" placeholder="Escreva em inglês ou em português..." maxLength={5000} disabled={pending} value={draft} onChange={e=>write(e.target.value)} className="min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border bg-white px-4 py-3 text-base leading-tight" />
+            <button type="button" aria-label="Conversa por voz, Plano Fluência" onClick={()=>navigate("Conversa por voz")} className="relative grid size-10 shrink-0 place-items-center"><Mic size={19}/><LockKeyhole size={10} className="absolute right-0 top-0"/></button>
+            <button type="submit" aria-label="Enviar mensagem" disabled={pending || revealing || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{background:"var(--notebook-green)"}}><ArrowRight size={20}/></button>
+          </form>
+        </div>
+      </footer>
+    </main>;
+  }
   return <main className="atlas">
     <header className="notebook-header">
       <div className="notebook-binding" aria-hidden="true">{Array.from({length:80},(_,i)=><span key={i}/>)}</div>
@@ -203,7 +281,7 @@ function Study() {
     </header>
     {!section && <div className="notebook-home">
       <div className="notebook-grid">{sections.map(({title,detail,icon:Icon,premium})=>
-        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(step<3);navigate(title);}}>
+        <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);navigate(title);}}>
           <span className="notebook-icon"><Icon size={21} strokeWidth={1.9}/></span>
           <strong>{title}</strong>
           {premium && <span className="notebook-plan"><LockKeyhole size={11}/> Plano Fluência</span>}
@@ -232,7 +310,7 @@ function Study() {
       {answers.length > 0 && <button className={button} onClick={() => answer(answers.slice(0,-1))}>Anterior</button>}
     </> : <><p>{answers.join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
       <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step].text}</h2><p>Exemplo · {exercises[step].example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><label className="block">Chave de acesso do aluno<input type="password" className={button} value={access} onChange={e=>setAccess(e.target.value)} /></label><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
-      <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={send}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
+      <p className="text-sm">A OpenAI processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
       <button className={button} onClick={() => navigate("Conversa por voz")}>🔒 Conversar por voz</button></>}</>}</section>}
     {section === "Treino de Fala" && <section className="space-y-5 rounded-2xl border p-6"><p>Expressão {card+1} de {cards.length}</p>
       <h2 className="text-3xl font-semibold" lang="en">{cards[card][0]}</h2><p>{cards[card][1]}</p>
