@@ -1,3 +1,4 @@
+import SimpleEntrance, { readEntranceName, entranceStorageKey } from "../components/SimpleEntrance";
 import VoiceSettings, { playConfiguredVoice } from "../components/VoiceSettings";
 import { askTeacher } from "../lib/teacher";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -80,6 +81,15 @@ function ProgressiveItems({ count, batch = 12, className, renderItem }: { count:
 }
 
 function Study() {
+  const [studentName,setStudentName]=useState("");
+  const [entranceReady,setEntranceReady]=useState(false);
+  useEffect(()=>{setStudentName(readEntranceName());setEntranceReady(true);},[]);
+  function leave(){try{window.localStorage.removeItem(entranceStorageKey);}catch{/* local storage unavailable */}setStudentName("");}
+  if(!entranceReady)return <main className="atlas flex min-h-dvh items-center justify-center"><p role="status" className="text-sm">Carregando…</p></main>;
+  if(!studentName)return <SimpleEntrance onEnter={setStudentName}/>;
+  return <StudyContent studentName={studentName} onLeave={leave}/>;
+}
+function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void}) {
   const [section, open] = useState("");
   const [answers, answer] = useState<string[]>([]);
   const [draft, write] = useState("");
@@ -1057,7 +1067,7 @@ function Study() {
             <button type="button" aria-label={section?"Voltar ao início":"Guia de uso"} onClick={()=>navigate(section?"":"Guia de Uso")}>{section?<ArrowLeft size={18}/>:<CircleHelp size={18}/>}</button>
           </div>
         </div>
-        <h1>{section || "Olá!"}</h1>
+        <h1>{section || ("Olá, "+studentName.split(/\s+/)[0]+"!")}</h1>
         <p>{section?"Seu espaço de estudos · Mapa do Inglês":"Seu professor está pronto. Vamos começar?"}</p>
       </div>
     </header>
@@ -1079,6 +1089,7 @@ function Study() {
         <div className="notebook-backup-actions">
           <button type="button" onClick={downloadBackup}>Baixar backup</button>
           <button type="button" onClick={()=>backupInput.current?.click()}>Restaurar backup</button>
+          <button type="button" onClick={onLeave}>Trocar nome</button>
           <input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void restoreBackup(file);}}/>
         </div>
         {backupNotice && <p role="status">{backupNotice}</p>}
