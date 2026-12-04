@@ -1,5 +1,6 @@
+import VoiceSettings from "./VoiceSettings";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Search, Volume2, VolumeX, Zap, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, Zap, Check } from "lucide-react";
 import { commandCategories } from "../lib/command-catalog";
 
 const shortcuts = [
@@ -18,7 +19,7 @@ const shadow="0 4px 0 var(--notebook-shadow),0 7px 16px oklch(0.31 0.03 160 / .0
 const outline="0 3px 0 var(--notebook-shadow)";
 const entries=commandCategories.flatMap((c,i)=>c.commands.map((command,j)=>({id:i*20+j,category:c.name,icon:c.icon,command,group:i})));
 function PromptText({value}:{value:string}){return <>{value.split(/(\[[^\]]+\])/g).map((part,i)=>part.startsWith("[")?<strong key={i} style={{color:green}}>{part}</strong>:<span key={i}>{part}</span>)}</>;}
-export default function CommandsPage({onBack,onUse,muted,onMute}:{onBack:()=>void;onUse:(value:string)=>void;muted:boolean;onMute:()=>void}){
+export default function CommandsPage({onBack,onUse}:{onBack:()=>void;onUse:(value:string)=>void}){
   const [selected,setSelected]=useState(-1);
   const [query,setQuery]=useState("");
   const [limit,setLimit]=useState(12);
@@ -53,7 +54,7 @@ export default function CommandsPage({onBack,onUse,muted,onMute}:{onBack:()=>voi
       <div className="mx-auto flex max-w-[800px] items-center gap-3 px-4 py-3">
         <button type="button" aria-label="Voltar ao início" onClick={onBack} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
         <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold leading-tight">200 Comandos</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>Toque em Usar e o pedido vai pronto pro chat.</p></div>
-        <button type="button" aria-label={muted?"Ativar som":"Silenciar som"} aria-pressed={muted} onClick={onMute} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10">{muted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
+        <VoiceSettings className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"/>
       </div>
     </header>
     <div className="border-b" style={{borderColor:"var(--notebook-line)"}}>
