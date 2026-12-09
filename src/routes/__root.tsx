@@ -82,6 +82,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Mapa do Inglês" },
+      { name: "apple-mobile-web-app-title", content: "Alfred" },
+      { name: "application-name", content: "Alfred" },
       { name: "description", content: "Seu caminho claro para falar inglês com confiança." },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Mapa do Inglês" },

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Mapa do Inglês",
-  "short_name": "Mapa do Inglês",
+  "name": "Alfred",
+  "short_name": "Alfred",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
