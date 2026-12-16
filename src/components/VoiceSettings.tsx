@@ -1,7 +1,7 @@
-import { useLanguage } from "../lib/locale";
+import { useLanguage, LanguagePicker } from "../lib/locale";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, Headphones, Play, Smartphone, Volume2, X } from "lucide-react";
+import { Check, Headphones, Play, Smartphone, Settings, X } from "lucide-react";
 
 type Language = "en" | "pt" | "es";
 type Preferences = { source: "alfred" | "device"; en: string; pt: string; es: string; pace: "normal" | "calm" };
@@ -98,15 +98,16 @@ export default function VoiceSettings({className="grid size-10 shrink-0 place-it
     </section>;
   }
   return <Dialog.Root open={open} onOpenChange={toggle}>
-    <Dialog.Trigger asChild><button type="button" className={className} aria-label={t("Ajustes de voz do professor")}><Volume2 size={size}/></button></Dialog.Trigger>
+    <Dialog.Trigger asChild><button type="button" className={className} aria-label={es ? "Ajustes de idioma y voz" : "Configurações de idioma e voz"}><Settings size={size}/></button></Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[3px]"/>
       <Dialog.Content className="voice-settings-dialog fixed left-1/2 top-1/2 z-[61] flex max-h-[calc(100dvh-24px)] w-[calc(100%-32px)] max-w-[390px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[22px] bg-white outline-none" style={{color:"var(--notebook-ink)",boxShadow:"0 4px 0 var(--notebook-shadow),0 18px 50px rgba(0,0,0,.20)"}}>
         <header className="flex shrink-0 items-start justify-between gap-3 border-b p-4" style={{borderColor:"var(--notebook-line)"}}>
-          <div><p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{color:green}}>Ajustes</p><Dialog.Title className="font-display text-lg font-extrabold leading-tight">{t("Voz do professor")}</Dialog.Title><Dialog.Description className="mt-1 text-xs" style={{color:muted}}>{t("Vale para o treino de fala e os recursos de voz quando disponíveis.")}</Dialog.Description></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{color:green}}>Ajustes</p><Dialog.Title className="font-display text-lg font-extrabold leading-tight">{es ? "Idioma y voz" : "Idioma e voz"}</Dialog.Title><Dialog.Description className="mt-1 text-xs" style={{color:muted}}>{es ? "Elige el idioma de la aplicación y la voz de Alfred." : "Escolha o idioma do aplicativo e a voz do Alfred."}</Dialog.Description></div>
           <Dialog.Close asChild><button type="button" aria-label={t("Fechar ajustes")} className="grid size-9 shrink-0 place-items-center rounded-full" style={{background:tile}}><X size={17}/></button></Dialog.Close>
         </header>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+          <LanguagePicker/>
           <div className="space-y-2">
             <button type="button" aria-pressed={prefs.source==="alfred"} onClick={()=>{stopVoice();change({...prefs,source:"alfred"});}} className="flex w-full items-center gap-3 rounded-[18px] border p-3 text-left" style={selection(prefs.source==="alfred")}>
               <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:green,color:"white"}}><Headphones size={19}/></span><span className="flex-1"><strong className="block text-xs">{t("Voz do Alfred")}</strong><small className="block text-[11px] leading-snug" style={{color:muted}}>{t("Voz masculina padrão do professor. Usa uma voz compatível do aparelho enquanto a voz dedicada é preparada.")}</small></span>{prefs.source==="alfred"&&<Check size={17} style={{color:green}}/>}

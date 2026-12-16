@@ -1,5 +1,5 @@
 import StudyTranslation from "../components/StudyTranslation";
-import { useLanguage, LanguagePicker } from "../lib/locale";
+import { useLanguage } from "../lib/locale";
 import SimpleEntrance, { readEntranceName, entranceStorageKey } from "../components/SimpleEntrance";
 import VoiceSettings, { playConfiguredVoice } from "../components/VoiceSettings";
 import { askTeacher } from "../lib/teacher";
@@ -1104,7 +1104,7 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       </div>
       <footer className="shrink-0 border-t" style={{borderColor:"var(--notebook-line)",background:"var(--notebook-paper)",paddingBottom:"env(safe-area-inset-bottom)"}}>
         <div className="mx-auto max-w-[900px] px-3 py-2">
-          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><LanguagePicker/><p>{t("O Google Gemini processa sua mensagem e suas preferências de estudo para responder.")}</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">{t("Concluir")}</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">{t("Aula guiada")}</button></div></div>}
+          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><p>{t("O Google Gemini processa sua mensagem e suas preferências de estudo para responder.")}</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">{t("Concluir")}</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">{t("Aula guiada")}</button></div></div>}
           <button type="button" onClick={beginVoice} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>{unlocked?(recording?t("🎙 Ouvindo…"):t("🎙 Converse por voz · Plano ativo")):t("🎙 Converse por voz · 🔒 Plano Fluência")}</button>
           <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
             <button type="button" aria-label={t("Opções do professor")} aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
@@ -1136,7 +1136,6 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       </div>
     </header>
     {!section && <div className="notebook-home">
-      <LanguagePicker/>
       <div className="notebook-grid">{sections.map(({title,detail,icon:Icon,premium})=>
         <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);if(title==="360 Mapas Falados"){filter("");setMapPage(null);}navigate(title);}}>
           <span className="notebook-icon"><Icon size={21} strokeWidth={1.9}/></span>
