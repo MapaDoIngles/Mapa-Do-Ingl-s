@@ -19,6 +19,7 @@ export function detectLanguage(languages: readonly string[]) {
 
 export function LanguageProvider({children}: {children: ReactNode}) {
   const [preference, setPreference] = useState<Preference>("auto");
+  const [ready, setReady] = useState(false);
   const [automatic, setAutomatic] = useState<"pt" | "es">("pt");
   useEffect(() => {
     const detect = () => setAutomatic(detectLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
@@ -27,10 +28,27 @@ export function LanguageProvider({children}: {children: ReactNode}) {
       const saved = localStorage.getItem(key);
       if (saved === "pt" || saved === "es") setPreference(saved);
     } catch { /* Private browsing */ }
+    setReady(true);
     window.addEventListener("languagechange", detect);
     return () => window.removeEventListener("languagechange", detect);
   }, []);
-  const es = (preference === "auto" ? automatic : preference) === "es";
+  const [regional, setRegional] = useState<"pt" | "es" | null>(null);
+  useEffect(() => {
+    if (!ready || preference !== "auto") return;
+    const controller = new AbortController();
+    // The same-origin endpoint returns a language only. Browser detection works offline.
+    void fetch("/api/alfred-language", {
+      credentials: "omit", cache: "no-store", signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) return;
+      const {language} = await response.json();
+      if (!controller.signal.aborted && (language === "es" || language === "pt")) {
+        setRegional(language);
+      }
+    }).catch(() => { /* Keep the browser language. */ });
+    return () => controller.abort();
+  }, [ready, preference]);
+  const es = (preference === "auto" ? regional ?? automatic : preference) === "es";
   useEffect(() => { document.documentElement.lang = es ? "es-419" : "pt-BR"; }, [es]);
   function change(value: Preference) {
     setPreference(value);

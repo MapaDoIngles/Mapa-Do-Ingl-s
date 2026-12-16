@@ -47,9 +47,22 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
+const spanishCountries = new Set("AR BO CL CO CR CU DO EC ES GQ GT HN MX NI PA PE PR PY SV UY VE".split(" "));
+
+function languageHint(request: Request) {
+  const edge = request as Request & {cf?: {country?: string}};
+  const country = (edge.cf?.country || request.headers.get("cf-ipcountry") ||
+    request.headers.get("x-vercel-ip-country") || request.headers.get("cloudfront-viewer-country") || "").toUpperCase();
+  const language = spanishCountries.has(country) ? "es" : country === "BR" ? "pt" : null;
+  return Response.json({language}, {headers: {"Cache-Control": "private, no-store"}});
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (request.method === "GET" && new URL(request.url).pathname === "/api/alfred-language") {
+        return languageHint(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
