@@ -1,3 +1,5 @@
+import StudyTranslation from "../components/StudyTranslation";
+import { useLanguage, LanguagePicker } from "../lib/locale";
 import SimpleEntrance, { readEntranceName, entranceStorageKey } from "../components/SimpleEntrance";
 import VoiceSettings, { playConfiguredVoice } from "../components/VoiceSettings";
 import { askTeacher } from "../lib/teacher";
@@ -64,6 +66,7 @@ const cards = [
 const button = "rounded-xl border px-4 py-3 text-left hover:bg-muted focus-visible:ring-2";
 
 function ProgressiveItems({ count, batch = 12, className, renderItem }: { count: number; batch?: number; className?: string; renderItem: (index: number) => ReactNode }) {
+  const {t} = useLanguage();
   const [visible, setVisible] = useState(batch);
   const sentinel = useRef<HTMLButtonElement>(null);
   const shown = Math.min(visible, count);
@@ -77,20 +80,22 @@ function ProgressiveItems({ count, batch = 12, className, renderItem }: { count:
   }, [shown, count, batch]);
   return <>
     <div className={className}>{Array.from({ length: shown }, (_, i) => renderItem(i))}</div>
-    {shown < count && <button ref={sentinel} type="button" onClick={() => setVisible(n => Math.min(n + batch, count))} className="w-full rounded-xl border py-3 text-xs font-semibold" style={{color:"var(--notebook-muted)"}}>Carregar mais · {shown} de {count}</button>}
+    {shown < count && <button ref={sentinel} type="button" onClick={() => setVisible(n => Math.min(n + batch, count))} className="w-full rounded-xl border py-3 text-xs font-semibold" style={{color:"var(--notebook-muted)"}}>{t("Carregar mais ·")} {shown} de {count}</button>}
   </>;
 }
 
 function Study() {
+  const {t} = useLanguage();
   const [studentName,setStudentName]=useState("");
   const [entranceReady,setEntranceReady]=useState(false);
   useEffect(()=>{setStudentName(readEntranceName());setEntranceReady(true);},[]);
   function leave(){try{window.localStorage.removeItem(entranceStorageKey);}catch{/* local storage unavailable */}setStudentName("");}
-  if(!entranceReady)return <main className="atlas flex min-h-dvh items-center justify-center"><p role="status" className="text-sm">Carregando…</p></main>;
+  if(!entranceReady)return <main className="atlas flex min-h-dvh items-center justify-center"><p role="status" className="text-sm">{t("Carregando…")}</p></main>;
   if(!studentName)return <SimpleEntrance onEnter={setStudentName}/>;
   return <StudyContent studentName={studentName} onLeave={leave}/>;
 }
 function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void}) {
+  const {es, t} = useLanguage();
   const [section, open] = useState("");
   const [answers, answer] = useState<string[]>([]);
   const [draft, write] = useState("");
@@ -143,48 +148,55 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
     setFluencyBusy(true);setFluencyError("");
     try{
       const result=await activateFluency({data:fluencyKey.trim()});
-      if(!result.token){setFluencyError(result.error||"Chave inválida.");return;}
+      if(!result.token){setFluencyError(result.error||t("Chave inválida."));return;}
       setFluencyToken(result.token);
       try{localStorage.setItem("mdi.fluency.v1",result.token);}catch{/* session still works */}
       setFluencyKey("");setFluencyOpen(false);
-    }catch{setFluencyError("Não foi possível validar a chave. Tente novamente.");}
+    }catch{setFluencyError(t("Não foi possível validar a chave. Tente novamente."));}
     finally{setFluencyBusy(false);}
   }
   function hear(text:string,rate=1){notify("");playConfiguredVoice(text,"en",rate,notify);}
-  function repeatPhrase(text:string){hear(text,0.85);notify("Ouça e repita a frase em voz alta.");}
+  function repeatPhrase(text:string){hear(text,0.85);notify(t("Ouça e repita a frase em voz alta."));}
   function beginVoice(){
     if(!unlocked){openFluency();return;}
     if(recording){recognitionRef.current?.abort();setRecording(false);return;}
     type Recognizer = {lang:string;interimResults:boolean;continuous:boolean;onresult:((e:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void)|null;onerror:((e:{error:string})=>void)|null;onend:(()=>void)|null;start:()=>void;abort:()=>void};
     const browser=window as unknown as {SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
     const Recognition=browser.SpeechRecognition||browser.webkitSpeechRecognition;
-    if(!Recognition){setError("Este navegador não oferece reconhecimento de voz. Experimente o Chrome ou continue por texto.");return;}
+    if(!Recognition){setError(t("Este navegador não oferece reconhecimento de voz. Experimente o Chrome ou continue por texto."));return;}
     try{
       const r=new Recognition();recognitionRef.current=r;r.lang="en-US";r.interimResults=false;r.continuous=false;
       r.onresult=e=>{const transcript=e.results[0]?.[0]?.transcript;if(transcript){write(transcript);setVoiceMode(true);}};
-      r.onerror=e=>{if(e.error!=="aborted")setError("Não foi possível captar sua voz. Confira a permissão do microfone.");};
+      r.onerror=e=>{if(e.error!=="aborted")setError(t("Não foi possível captar sua voz. Confira a permissão do microfone."));};
       r.onend=()=>{setRecording(false);recognitionRef.current=null;};
       setError("");setRecording(true);r.start();
-    }catch{setRecording(false);setError("Não foi possível abrir o microfone.");}
+    }catch{setRecording(false);setError(t("Não foi possível abrir o microfone."));}
   }
   const fluencyTrigger = useRef<HTMLElement|null>(null);
   const chatScroll = useRef<HTMLDivElement>(null);
+  const consent = useRef(false);
   async function send(value = draft) {
     const content = value.trim();
     if (!content || pending) return;
+    if (!consent.current) {
+      consent.current = window.confirm(es
+        ? "Para responder, Alfred enviará tus preferencias de estudio y hasta 16 mensajes recientes de esta conversación a Google Gemini. ¿Permites este uso durante esta conversación?"
+        : "Para responder, Alfred enviará suas preferências de estudo e até 16 mensagens recentes desta conversa ao Google Gemini. Você permite esse uso durante esta conversa?");
+      if (!consent.current) return;
+    }
     setIntroVisible(4);setPendingText(content);
     const history = [...messages, {role:"user" as const, content}];
     setPending(true);
     setError("");
     try {
-      const result = await askTeacher({data:{profile:answers, messages:history.slice(-16)}});
+      const result = await askTeacher({data:{consent:consent.current,language:es?"es":"pt",profile:answers, messages:history.slice(-16)}});
       if (result.answer) {
         setReplyVisible(0);
         setMessages([...history, {role:"assistant",content:result.answer}]);
         write("");
-        if(voiceMode&&unlocked)playConfiguredVoice(result.answer,"pt",1,setError);
-      } else setError(result.error || "Tente novamente.");
-    } catch { setError("Falha de conexão. Tente novamente."); }
+        if(voiceMode&&unlocked)playConfiguredVoice(result.answer,es?"es":"pt",1,setError);
+      } else setError(result.error || t("Tente novamente."));
+    } catch { setError(t("Falha de conexão. Tente novamente.")); }
     finally {setPending(false);setPendingText("");}
   }
   const [ready, setReady] = useState(false);
@@ -193,9 +205,9 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
   const [hint, setHint] = useState("");
   const [lesson, showLesson] = useState(false);
   const exercises = [
-    {text:"Como você diria seu nome?", example:"My name is Ana.", pattern:/^(my name is|my name's|i am|i'm) [a-zÀ-ÿ][a-zÀ-ÿ '-]*[.!]?$/i, tip:"Comece com My name is e escreva seu nome."},
-    {text:"Como você diria que é do Brasil?", example:"I'm from Brazil.", pattern:/^(i am|i'm) from brazil[.!]?$/i, tip:"Use I am from ou I'm from antes do país."},
-    {text:"Como diria que gosta de música?", example:"I like music.", pattern:/^i (like|love|enjoy) music[.!]?$/i, tip:"Use I like e acrescente a palavra music."},
+    {text:t("Como você diria seu nome?"), example:"My name is Ana.", pattern:/^(my name is|my name's|i am|i'm) [a-zÀ-ÿ][a-zÀ-ÿ '-]*[.!]?$/i, tip:t("Comece com My name is e escreva seu nome.")},
+    {text:t("Como você diria que é do Brasil?"), example:"I'm from Brazil.", pattern:/^(i am|i'm) from brazil[.!]?$/i, tip:t("Use I am from ou I'm from antes do país.")},
+    {text:t("Como diria que gosta de música?"), example:"I like music.", pattern:/^i (like|love|enjoy) music[.!]?$/i, tip:t("Use I like e acrescente a palavra music.")},
   ];
   useEffect(() => {
     try {
@@ -217,8 +229,8 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       anchor.download = "mapa-do-ingles-progresso.json";
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setBackupNotice("Backup do progresso baixado.");
-    } catch { setBackupNotice("Não foi possível baixar o backup."); }
+      setBackupNotice(t("Backup do progresso baixado."));
+    } catch { setBackupNotice(t("Não foi possível baixar o backup.")); }
   }
   async function restoreBackup(file: File) {
     try {
@@ -229,8 +241,8 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
         !Number.isInteger(data.step) || data.step < 0 || data.step > 3 ||
         !Number.isInteger(data.card) || data.card < 0 || data.card >= cards.length) throw Error("Backup inválido");
       answer(data.answers); setStep(data.step); selectCard(data.card);
-      setBackupNotice("Progresso restaurado com sucesso.");
-    } catch { setBackupNotice("Arquivo inválido. Selecione um backup deste aplicativo."); }
+      setBackupNotice(t("Progresso restaurado com sucesso."));
+    } catch { setBackupNotice(t("Arquivo inválido. Selecione um backup deste aplicativo.")); }
     finally { if (backupInput.current) backupInput.current.value = ""; }
   }
   function checkPractice() {
@@ -258,38 +270,38 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
   },[chatActive,introVisible,replyVisible,messages,pending,pendingText,chatMenu]);
   function resetChat() {
     if(pending) return;
-    if(messages.length && !window.confirm("Iniciar uma nova conversa? As mensagens atuais serão apagadas.")) return;
-    setMessages([]);setIntroVisible(0);setReplyVisible(0);write("");setError("");
+    if(messages.length && !window.confirm(t("Iniciar uma nova conversa? As mensagens atuais serão apagadas."))) return;
+    consent.current=false;setMessages([]);setIntroVisible(0);setReplyVisible(0);write("");setError("");
   }
   // Display the reference wording without changing saved profile values.
   if (section === "O Professor" && question) {
-    const firstLabels = ["Nada", "Entendo, mas não falo", "Me viro", "Bastante"];
+    const firstLabels = ["Nada", t("Entendo, mas não falo"), t("Me viro"), "Bastante"];
     return <main className="atlas teacher-onboarding">
       <header className="text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
         <div className="mx-auto flex min-h-14 max-w-[550px] items-center gap-2 px-4 py-2.5">
-          <button type="button" aria-label={answers.length ? "Pergunta anterior" : "Voltar ao início"} onClick={()=>answers.length ? answer(answers.slice(0,-1)) : navigate("")} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10 hover:bg-white/20">
+          <button type="button" aria-label={answers.length ? t("Pergunta anterior") : t("Voltar ao início")} onClick={()=>answers.length ? answer(answers.slice(0,-1)) : navigate("")} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10 hover:bg-white/20">
             <ArrowLeft size={18}/>
           </button>
           <div className="min-w-0">
-            <h1 className="font-display text-base font-extrabold leading-tight">Alfred, seu professor</h1>
-            <p className="text-[11px] leading-relaxed" style={{color:"var(--notebook-gold)"}}>Vamos nos conhecer primeiro</p>
+            <h1 className="font-display text-base font-extrabold leading-tight">{t("Alfred, seu professor")}</h1>
+            <p className="text-[11px] leading-relaxed" style={{color:"var(--notebook-gold)"}}>{t("Vamos nos conhecer primeiro")}</p>
           </div>
           <div className="ml-auto"><VoiceSettings/></div>
         </div>
       </header>
       <div className="mx-auto w-full max-w-[468px] px-4 pt-5 sm:pt-6">
         <section className="rounded-[22px] p-6" style={{background:"var(--notebook-white)",boxShadow:"0 4px 0 var(--notebook-shadow),0 8px 24px oklch(0.31 0.03 160 / .08)"}}>
-          <p className="text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>Pergunta {answers.length+1} de {questions.length}</p>
-          <h2 className="mt-1 font-display text-[21px] font-extrabold leading-tight">{question[0]}</h2>
-          {answers.length===0 && <p className="mt-2 text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>Responda sem medo. Isso só serve para o professor falar do seu jeito.</p>}
+          <p className="text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>{t("Pergunta")} {answers.length+1} de {questions.length}</p>
+          <h2 className="mt-1 font-display text-[21px] font-extrabold leading-tight">{t(question[0])}</h2>
+          {answers.length===0 && <p className="mt-2 text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>{t("Responda sem medo. Isso só serve para o professor falar do seu jeito.")}</p>}
           <div className="mt-5 grid gap-2.5">
-            {question.slice(1).map((choice,i)=><button type="button" key={choice} className="min-h-11 w-full rounded-[14px] px-3.5 py-3 text-left text-[13px] leading-snug transition hover:brightness-95 focus-visible:ring-2" style={{background:"var(--notebook-tile)",color:"var(--notebook-ink)"}} onClick={()=>answer([...answers,choice])}>{answers.length===0 ? firstLabels[i] : choice}</button>)}
+            {question.slice(1).map((choice,i)=><button type="button" key={t(choice)} className="min-h-11 w-full rounded-[14px] px-3.5 py-3 text-left text-[13px] leading-snug transition hover:brightness-95 focus-visible:ring-2" style={{background:"var(--notebook-tile)",color:"var(--notebook-ink)"}} onClick={()=>answer([...answers,choice])}>{answers.length===0 ? t(firstLabels[i] ?? choice) : t(choice)}</button>)}
           </div>
-          <div className="mt-6 flex items-center gap-1.5" role="img" aria-label={`Pergunta ${answers.length+1} de ${questions.length}`}>
+          <div className="mt-6 flex items-center gap-1.5" role="img" aria-label={`${t("Pergunta")} ${answers.length+1} de ${questions.length}`}>
             {questions.map((_,i)=><span key={i} className="h-2 rounded-full transition-all" style={{width:i===answers.length?20:8,background:i===answers.length?"var(--notebook-green)":"var(--notebook-shadow)"}}/>)}
           </div>
         </section>
-        <p className="mx-auto mt-5 max-w-[320px] text-center text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>São só 4 perguntas. Depois, você pode conversar com o professor.</p>
+        <p className="mx-auto mt-5 max-w-[320px] text-center text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>{t("São só 4 perguntas. Depois, você pode conversar com o professor.")}</p>
       </div>
     </main>;
   }
@@ -305,42 +317,42 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
         style={{color:"oklch(0.28 0.045 190)",boxShadow:"0 4px 0 oklch(0.82 0.045 151),0 18px 60px oklch(0.29 0.045 190 / .18)"}}
         onCloseAutoFocus={e=>{e.preventDefault();fluencyTrigger.current?.focus();}}
       >
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]" style={{color:"oklch(0.38 0.055 181)"}}>Plano Fluência</p>
-        <Dialog.Title className="mt-1 font-display text-[19px] font-extrabold leading-tight">Converse com o professor por voz</Dialog.Title>
-        <Dialog.Description className="sr-only">Conheça os recursos do Plano Fluência e ative seu acesso com a chave recebida na compra.</Dialog.Description>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]" style={{color:"oklch(0.38 0.055 181)"}}>{t("Plano Fluência")}</p>
+        <Dialog.Title className="mt-1 font-display text-[19px] font-extrabold leading-tight">{t("Converse com o professor por voz")}</Dialog.Title>
+        <Dialog.Description className="sr-only">{t("Conheça os recursos do Plano Fluência e ative seu acesso com a chave recebida na compra.")}</Dialog.Description>
         <ul className="mt-4 space-y-2.5">
-          <li className="flex items-start gap-2"><span aria-hidden="true">🎙️</span><span><strong>Fale em vez de digitar.</strong> Use o microfone para ditar sua mensagem.</span></li>
-          <li className="flex items-start gap-2"><span aria-hidden="true">🔊</span><span><strong>Respostas faladas</strong>, quando a conexão com o professor estiver disponível.</span></li>
-          <li className="flex items-start gap-2"><span aria-hidden="true">🎧</span><span><strong>Modo conversa:</strong> integração de voz contínua em preparação.</span></li>
-          <li className="flex items-start gap-2"><span aria-hidden="true">🗺️</span><span><strong>Mapas do Inglês Falado</strong> — gonna, wanna, entonação, reações e expressões naturais.</span></li>
-          <li className="flex items-start gap-2"><span aria-hidden="true">📚</span><span><strong>360 mapas falados</strong> — os mapas do kit com áudio: ouça cada frase e pratique.</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🎙️</span><span><strong>{t("Fale em vez de digitar.")}</strong> {t("Use o microfone para ditar sua mensagem.")}</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🔊</span><span><strong>{t("Respostas faladas")}</strong>{t(", quando a conexão com o professor estiver disponível.")}</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🎧</span><span><strong>{t("Modo conversa:")}</strong> {t("integração de voz contínua em preparação.")}</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">🗺️</span><span><strong>{t("Mapas do Inglês Falado")}</strong> {t("— gonna, wanna, entonação, reações e expressões naturais.")}</span></li>
+          <li className="flex items-start gap-2"><span aria-hidden="true">📚</span><span><strong>{t("360 mapas falados")}</strong> {t("— os mapas do kit com áudio: ouça cada frase e pratique.")}</span></li>
         </ul>
         <div className="mt-5">
-          <label htmlFor="fluency-preview-key" className="block text-xs font-semibold">Já comprou? Digite a chave recebida no e-mail</label>
+          <label htmlFor="fluency-preview-key" className="block text-xs font-semibold">{t("Já comprou? Digite a chave recebida no e-mail")}</label>
           <form className="mt-2 flex items-center gap-2" onSubmit={e=>{e.preventDefault();void unlockFluency();}}>
-            <input id="fluency-preview-key" type="password" placeholder="Chave" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} value={fluencyKey} onChange={e=>{setFluencyKey(e.target.value);setFluencyError("");}} className="min-h-11 min-w-0 flex-1 rounded-full border border-black/15 px-3 text-base" />
-            <button type="submit" disabled={fluencyBusy||!fluencyKey.trim()} className="min-h-11 shrink-0 rounded-full px-4 font-semibold text-white disabled:opacity-50" style={{background:"oklch(0.38 0.055 181)"}}>{fluencyBusy?"Validando…":"Liberar"}</button>
+            <input id="fluency-preview-key" type="password" placeholder={t("Chave")} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} value={fluencyKey} onChange={e=>{setFluencyKey(e.target.value);setFluencyError("");}} className="min-h-11 min-w-0 flex-1 rounded-full border border-black/15 px-3 text-base" />
+            <button type="submit" disabled={fluencyBusy||!fluencyKey.trim()} className="min-h-11 shrink-0 rounded-full px-4 font-semibold text-white disabled:opacity-50" style={{background:"oklch(0.38 0.055 181)"}}>{fluencyBusy?"Validando…":t("Liberar")}</button>
           </form>
-          {fluencyError&&<p role="alert" className="mt-2 text-xs text-red-700">{fluencyError}</p>}
-          <a href="https://pay.cakto.com.br/ie5rqcp_1411937" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 w-full items-center justify-center rounded-full border border-black/15 px-3 text-center font-semibold" style={{boxShadow:"0 2px 0 oklch(0.82 0.045 151)"}}>Ainda não tenho — quero conhecer</a>
-          <p className="mt-2 text-center text-[11px] leading-snug" style={{color:"oklch(0.47 0.026 177)"}}>A chave diferencia maiúsculas de minúsculas.</p>
+          {fluencyError&&<p role="alert" className="mt-2 text-xs text-red-700">{t(fluencyError)}</p>}
+          <a href="https://pay.cakto.com.br/ie5rqcp_1411937" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 w-full items-center justify-center rounded-full border border-black/15 px-3 text-center font-semibold" style={{boxShadow:"0 2px 0 oklch(0.82 0.045 151)"}}>{t("Ainda não tenho — quero conhecer")}</a>
+          <p className="mt-2 text-center text-[11px] leading-snug" style={{color:"oklch(0.47 0.026 177)"}}>{t("A chave diferencia maiúsculas de minúsculas.")}</p>
         </div>
-        <Dialog.Close asChild><button type="button" className="mt-2 min-h-10 w-full rounded-full text-xs hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2" style={{color:"oklch(0.47 0.026 177)"}}>Agora não</button></Dialog.Close>
+        <Dialog.Close asChild><button type="button" className="mt-2 min-h-10 w-full rounded-full text-xs hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2" style={{color:"oklch(0.47 0.026 177)"}}>{t("Agora não")}</button></Dialog.Close>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
   if (section === "Guia de Uso") {
-    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando guia…</p></main>}>
+    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">{t("← Voltar")}</button><p role="status" className="mt-4 text-sm">{t("Carregando guia…")}</p></main>}>
       <UsageGuide onBack={()=>navigate("")}/>
     </Suspense>;
   }
   if (section === "200 Comandos") {
-    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando comandos…</p></main>}>
+    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">{t("← Voltar")}</button><p role="status" className="mt-4 text-sm">{t("Carregando comandos…")}</p></main>}>
       <CommandsPage onBack={()=>navigate("")} onUse={value=>{write(value);showLesson(false);navigate("O Professor");}}/>
     </Suspense>;
   }
   if (section === "Treino de Fala") {
-    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">← Voltar</button><p role="status" className="mt-4 text-sm">Carregando treino de fala…</p></main>}>
+    return <Suspense fallback={<main className="atlas p-5"><button type="button" onClick={()=>navigate("")} className="rounded-full border bg-white px-4 py-2">{t("← Voltar")}</button><p role="status" className="mt-4 text-sm">{t("Carregando treino de fala…")}</p></main>}>
       <SpeechPractice onBack={()=>navigate("")}/>
     </Suspense>;
   }
@@ -350,18 +362,18 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       <header className="sticky top-0 z-20 text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
         <div className="mx-auto flex max-w-[620px] items-center gap-2.5 px-4 py-2.5">
           <button type="button" aria-label="Voltar ao início" onClick={()=>{navigate("");window.scrollTo({top:0,behavior:"auto"});}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={17}/></button>
-          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Mapas do Inglês Falado</h1><p className="mt-0.5 text-[11px] leading-tight" style={{color:"var(--notebook-gold)"}}>16 mapas exclusivos do Plano Fluência</p></div>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">{t("Mapas do Inglês Falado")}</h1><p className="mt-0.5 text-[11px] leading-tight" style={{color:"var(--notebook-gold)"}}>{t("16 mapas exclusivos do Plano Fluência")}</p></div>
           <VoiceSettings/>
         </div>
       </header>
       <div className="mx-auto max-w-[620px] space-y-3 px-3 pb-8 pt-4 sm:px-4">
-        <p className="text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>O inglês que se fala e não se escreve: reduções, formas fracas, entonação e as manhas de conversa. Abra um mapa, estude três minutos e treine o assunto por voz com o professor.</p>
-        {!unlocked&&<button type="button" onClick={openFluency} className="flex w-full items-center gap-3 rounded-[20px] bg-white px-4 py-4 text-left focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><LockKeyhole size={20} className="shrink-0" style={{color:"var(--notebook-green)"}}/><span><strong className="block text-sm">Faz parte do Plano Fluência</strong><span className="mt-0.5 block text-xs" style={{color:"var(--notebook-muted)"}}>Toque para liberar com a chave recebida no e-mail.</span></span></button>}
-        {unlocked&&<p className="rounded-xl bg-white p-3 text-xs font-semibold" role="status">✓ Plano Fluência ativo</p>}
-        {unlocked&&spokenSelected!==null&&<section className="rounded-xl bg-white p-4"><h2 className="font-display font-bold">{spokenMaps[spokenSelected]?.[0]}</h2><p className="text-xs">{spokenMaps[spokenSelected]?.[1]}</p><p className="mt-2 text-xs">A arte final deste mapa ainda não foi disponibilizada.</p><button type="button" className="mt-3 rounded-full border px-4 py-2 text-xs" onClick={()=>setSpokenSelected(null)}>Fechar</button></section>}
+        <p className="text-xs leading-relaxed" style={{color:"var(--notebook-muted)"}}>{t("O inglês que se fala e não se escreve: reduções, formas fracas, entonação e as manhas de conversa. Abra um mapa, estude três minutos e treine o assunto por voz com o professor.")}</p>
+        {!unlocked&&<button type="button" onClick={openFluency} className="flex w-full items-center gap-3 rounded-[20px] bg-white px-4 py-4 text-left focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><LockKeyhole size={20} className="shrink-0" style={{color:"var(--notebook-green)"}}/><span><strong className="block text-sm">{t("Faz parte do Plano Fluência")}</strong><span className="mt-0.5 block text-xs" style={{color:"var(--notebook-muted)"}}>{t("Toque para liberar com a chave recebida no e-mail.")}</span></span></button>}
+        {unlocked&&<p className="rounded-xl bg-white p-3 text-xs font-semibold" role="status">{t("✓ Plano Fluência ativo")}</p>}
+        {unlocked&&spokenSelected!==null&&<section className="rounded-xl bg-white p-4"><h2 className="font-display font-bold">{spokenMaps[spokenSelected]?.[0]}</h2><p className="text-xs">{t(spokenMaps[spokenSelected]?.[1] ?? "")}</p><p className="mt-2 text-xs">{t("A arte final deste mapa ainda não foi disponibilizada.")}</p><button type="button" className="mt-3 rounded-full border px-4 py-2 text-xs" onClick={()=>setSpokenSelected(null)}>{t("Fechar")}</button></section>}
         <ProgressiveItems count={spokenMaps.length} batch={8} className="grid grid-cols-2 gap-3" renderItem={i=>{
           const [title,description]=spokenMaps[i]!;
-          return <button key={i} type="button" onClick={()=>unlocked?setSpokenSelected(i):openFluency()} aria-label={"Mapa "+(i+1)+" — "+title+(unlocked?"":" — Bloqueado, Plano Fluência")} className="group flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-white text-left transition-shadow focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow),0 5px 12px rgba(0,0,0,.05)"}}>
+          return <button key={i} type="button" onClick={()=>unlocked?setSpokenSelected(i):openFluency()} aria-label={"Mapa "+(i+1)+" — "+title+(unlocked?"":es?" — Bloqueado, Plan Fluidez":" — Bloqueado, Plano Fluência")} className="group flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-white text-left transition-shadow focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow),0 5px 12px rgba(0,0,0,.05)"}}>
             <div className="relative isolate aspect-[3/2] w-full overflow-hidden" style={{background:"var(--notebook-tile)"}}>
               {/* Decorative, permanently obscured preview. No restricted lesson data is shipped. */}
               <svg aria-hidden="true" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full scale-105 opacity-70 grayscale" style={{filter:"blur(2.2px)"}}>
@@ -377,12 +389,12 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
               </svg>
               <div className="absolute inset-0 bg-white/35"/>
               {!unlocked&&<span className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1.5 text-[10px] font-semibold shadow-sm" style={{color:"var(--notebook-green-dark)"}}><LockKeyhole size={11} style={{color:"#a77b22"}}/> Bloqueado</span>}
-              {unlocked&&<span className="absolute inset-0 grid place-items-center bg-white/80 text-xs font-semibold">Mapa liberado</span>}
+              {unlocked&&<span className="absolute inset-0 grid place-items-center bg-white/80 text-xs font-semibold">{t("Mapa liberado")}</span>}
             </div>
             <div className="flex min-h-[78px] flex-1 flex-col justify-center gap-0.5 px-3 py-3">
               <span className="text-[10px] font-semibold uppercase tracking-wide" style={{color:"var(--notebook-green)"}}>Mapa {i+1}</span>
               <h2 lang="en" className="font-display text-sm font-extrabold leading-tight sm:text-base" style={{color:"var(--notebook-ink)"}}>{title}</h2>
-              <p className="text-[11px] leading-snug" style={{color:"var(--notebook-muted)"}}>{description}</p>
+              <p className="text-[11px] leading-snug" style={{color:"var(--notebook-muted)"}}>{t(description)}</p>
             </div>
           </button>;
         }}/>
@@ -396,14 +408,14 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
     const level = levels.find(item=>item[0]===category);
     const bonus = bonuses.find(item=>item[0]===category);
     const selected = level?.[0] || bonus?.[0] || "A1";
-    const label = level ? level[0]+" — "+level[1] : bonus?.[0] || "A1 — Fundação";
+    const label = level ? level[0]+" — "+t(level[1]) : t(bonus?.[0] || "A1");
     const count = level?.[2] || bonus?.[1] || 73;
     const folder = level?.[3] || bonus?.[2] || "a1";
     const itemName = bonus ? "Página" : "Mapa";
     const id = (n:number) => String(n).padStart(3,"0");
     const asset = (n:number) => "/mapas/assets/"+folder+"/"+id(n);
     const pageLabel = (n:number) => itemName+" "+String(n).padStart(2,"0");
-    const chip = (name:string) => <button key={name} type="button" aria-pressed={selected===name} onClick={()=>{filter(name);setMapPage(null);}} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold" style={{background:selected===name?"var(--notebook-green)":"var(--notebook-tile)",color:selected===name?"white":"var(--notebook-ink)"}}>{name}</button>;
+    const chip = (name:string) => <button key={name} type="button" aria-pressed={selected===name} onClick={()=>{filter(name);setMapPage(null);}} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold" style={{background:selected===name?"var(--notebook-green)":"var(--notebook-tile)",color:selected===name?"white":"var(--notebook-ink)"}}>{t(name)}</button>;
     // Curated sample phrases from the supplied pages. Do not fabricate entries for other maps.
     const phraseIndex: Record<string, [string,string][]> = {
       "a1/1":[["How do you spell it?","Como se soletra?"],["It's spelled…","Soletre-se…"],["My name is Ana.","Meu nome é Ana."]],
@@ -1011,45 +1023,45 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       const phrases = phraseIndex[folder+"/"+mapPage] || [];
       return <main className="atlas flex min-h-dvh flex-col !pb-0">
         <header className="sticky top-0 z-10 border-b px-4 py-3" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)"}}>
-          <div className="mx-auto flex max-w-[1000px] items-center justify-between gap-3"><h1 className="min-w-0 flex-1 text-sm font-semibold">{label} · {pageLabel(mapPage)}</h1><VoiceSettings className="grid size-10 shrink-0 place-items-center rounded-full border"/><button type="button" aria-label="Fechar mapa" onClick={()=>{setMapPage(null);setMapZoom(false);}} className="grid size-10 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}>✕</button></div>
+          <div className="mx-auto flex max-w-[1000px] items-center justify-between gap-3"><h1 className="min-w-0 flex-1 text-sm font-semibold">{label} · {pageLabel(mapPage)}</h1><VoiceSettings className="grid size-10 shrink-0 place-items-center rounded-full border"/><button type="button" aria-label={t("Fechar mapa")} onClick={()=>{setMapPage(null);setMapZoom(false);}} className="grid size-10 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}>✕</button></div>
         </header>
         <div className="mx-auto w-full max-w-[650px] flex-1 space-y-4 px-3 py-4 pb-24">
           <button type="button" onClick={()=>setMapZoom(true)} className="block w-full overflow-hidden rounded-2xl border bg-white p-2" aria-label="Ampliar mapa">
             <div key={asset(mapPage)} className="relative grid min-h-40 place-items-center">
-              <p className="px-4 py-12 text-sm" style={{color:"var(--notebook-muted)"}}>Imagem original ainda não disponibilizada.</p>
+              <p className="px-4 py-12 text-sm" style={{color:"var(--notebook-muted)"}}>{t("Imagem original ainda não disponibilizada.")}</p>
               <img key={asset(mapPage)} src={asset(mapPage)+".jpg"} fetchPriority="high" decoding="async" alt={pageLabel(mapPage)} className="relative z-[1] w-full rounded-xl object-contain" style={{display:"none"}} onLoad={e=>{e.currentTarget.style.display="block"; const prev=e.currentTarget.previousElementSibling as HTMLElement|null;if(prev)prev.style.display="none";}} onError={e=>{const img=e.currentTarget;if(!img.src.endsWith(".png"))img.src=asset(mapPage)+".png";else img.style.display="none";}}/>
             </div>
           </button>
-          <p className="text-center text-xs" style={{color:"var(--notebook-muted)"}}>Toque na imagem para ampliar.</p>
+          <p className="text-center text-xs" style={{color:"var(--notebook-muted)"}}>{t("Toque na imagem para ampliar.")}</p>
           <section className="space-y-3 rounded-[20px] bg-white p-4" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}>
-            <h2 className="font-display text-base font-extrabold">Ouvir e praticar{phrases.length?" · "+phrases.length+" frases":""}</h2>
-            {!unlocked&&<div className="flex items-center gap-2 rounded-xl p-3 text-xs" style={{background:"var(--notebook-tile)"}}><LockKeyhole size={16} className="shrink-0"/><span className="flex-1">Ouvir e repetir é do Plano Fluência.</span><button type="button" onClick={openFluency} className="rounded-full px-3 py-2 font-semibold text-white" style={{background:"var(--notebook-green)"}}>Liberar</button></div>}
-            {notice&&<p role="status" className="text-xs">{notice}</p>}
-            <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>unlocked?hear(phrases.map(p=>p[0]).join(". ")):openFluency()} className="rounded-full px-4 py-2 text-xs font-semibold text-white" style={{background:"var(--notebook-green)"}}>▶ Ouvir tudo</button><button type="button" onClick={()=>unlocked?hear(phrases.map(p=>p[0]).join(". "),0.7):openFluency()} className="rounded-full px-4 py-2 text-xs" style={{background:"var(--notebook-tile)"}}>Devagar</button></div>
-            {phrases.length ? <ProgressiveItems key={folder+"/"+mapPage} count={phrases.length} batch={12} className="space-y-2" renderItem={i=>{const [en,pt]=phrases[i]!;return <div key={i} className="flex items-center gap-2 rounded-xl border p-3" style={{borderColor:"var(--notebook-line)"}}><div className="min-w-0 flex-1"><p lang="en" className="text-sm font-semibold">{en}</p><p className="text-xs" style={{color:"var(--notebook-muted)"}}>{pt}</p></div><button type="button" aria-label="Ouvir frase, Plano Fluência" onClick={()=>unlocked?hear(en):openFluency()} className="grid size-9 shrink-0 place-items-center rounded-full border"><Volume2 size={15}/></button><button type="button" aria-label="Repetir frase, Plano Fluência" onClick={()=>unlocked?repeatPhrase(en):openFluency()} className="grid size-9 shrink-0 place-items-center rounded-full border"><Mic size={15}/></button></div>;}}/>:<p className="text-sm" style={{color:"var(--notebook-muted)"}}>As frases desta página ainda não foram cadastradas.</p>}
+            <h2 className="font-display text-base font-extrabold">{t("Ouvir e praticar")}{phrases.length?" · "+phrases.length+" frases":""}</h2>
+            {!unlocked&&<div className="flex items-center gap-2 rounded-xl p-3 text-xs" style={{background:"var(--notebook-tile)"}}><LockKeyhole size={16} className="shrink-0"/><span className="flex-1">{t("Ouvir e repetir é do Plano Fluência.")}</span><button type="button" onClick={openFluency} className="rounded-full px-3 py-2 font-semibold text-white" style={{background:"var(--notebook-green)"}}>{t("Liberar")}</button></div>}
+            {notice&&<p role="status" className="text-xs">{t(notice)}</p>}
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>unlocked?hear(phrases.map(p=>p[0]).join(". ")):openFluency()} className="rounded-full px-4 py-2 text-xs font-semibold text-white" style={{background:"var(--notebook-green)"}}>{t("▶ Ouvir tudo")}</button><button type="button" onClick={()=>unlocked?hear(phrases.map(p=>p[0]).join(". "),0.7):openFluency()} className="rounded-full px-4 py-2 text-xs" style={{background:"var(--notebook-tile)"}}>{t("Devagar")}</button></div>
+            {phrases.length ? <ProgressiveItems key={folder+"/"+mapPage} count={phrases.length} batch={12} className="space-y-2" renderItem={i=>{const [en,pt]=phrases[i]!;return <div key={i} className="flex items-center gap-2 rounded-xl border p-3" style={{borderColor:"var(--notebook-line)"}}><div className="min-w-0 flex-1"><p lang="en" className="text-sm font-semibold">{en}</p><p className="text-xs" style={{color:"var(--notebook-muted)"}}><StudyTranslation text={pt}/></p></div><button type="button" aria-label={t("Ouvir frase, Plano Fluência")} onClick={()=>unlocked?hear(en):openFluency()} className="grid size-9 shrink-0 place-items-center rounded-full border"><Volume2 size={15}/></button><button type="button" aria-label={t("Repetir frase, Plano Fluência")} onClick={()=>unlocked?repeatPhrase(en):openFluency()} className="grid size-9 shrink-0 place-items-center rounded-full border"><Mic size={15}/></button></div>;}}/>:<p className="text-sm" style={{color:"var(--notebook-muted)"}}>{t("As frases desta página ainda não foram cadastradas.")}</p>}
           </section>
         </div>
-        <footer className="fixed inset-x-0 bottom-0 z-10 border-t p-2" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)",paddingBottom:"max(8px,env(safe-area-inset-bottom))"}}><div className="flex gap-2"><button type="button" disabled={mapPage<=1} onClick={()=>changePage(mapPage-1)} className="min-h-11 flex-1 rounded-full border bg-white text-sm font-semibold disabled:opacity-40">← Anterior</button><button type="button" disabled={mapPage>=count} onClick={()=>changePage(mapPage+1)} className="min-h-11 flex-1 rounded-full text-sm font-semibold text-white disabled:opacity-40" style={{background:"var(--notebook-green)"}}>Próximo →</button></div></footer>
-        <Dialog.Root open={mapZoom} onOpenChange={setMapZoom}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-40 bg-black/70"/><Dialog.Content className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-xl bg-white p-3"><div className="flex items-center justify-between gap-2 pb-2"><Dialog.Title className="text-sm font-semibold">{pageLabel(mapPage)}</Dialog.Title><Dialog.Close className="grid size-10 place-items-center rounded-full border" aria-label="Fechar ampliação">✕</Dialog.Close></div><Dialog.Description className="sr-only">Imagem em resolução original.</Dialog.Description><div key={asset(mapPage)} className="flex-1 overflow-auto"><p className="text-center text-sm" style={{color:"var(--notebook-muted)"}}>A imagem será exibida aqui após o envio do arquivo original.</p><img key={asset(mapPage)} src={asset(mapPage)+".jpg"} alt={pageLabel(mapPage)} style={{display:"none",maxWidth:"none",width:"auto",height:"auto",minWidth:"100%"}} onLoad={e=>{e.currentTarget.style.display="block";const p=e.currentTarget.previousElementSibling as HTMLElement|null;if(p)p.style.display="none";}} onError={e=>{const img=e.currentTarget;if(!img.src.endsWith(".png"))img.src=asset(mapPage)+".png";else img.style.display="none";}}/></div></Dialog.Content></Dialog.Portal></Dialog.Root>
+        <footer className="fixed inset-x-0 bottom-0 z-10 border-t p-2" style={{background:"var(--notebook-paper)",borderColor:"var(--notebook-line)",paddingBottom:"max(8px,env(safe-area-inset-bottom))"}}><div className="flex gap-2"><button type="button" disabled={mapPage<=1} onClick={()=>changePage(mapPage-1)} className="min-h-11 flex-1 rounded-full border bg-white text-sm font-semibold disabled:opacity-40">← Anterior</button><button type="button" disabled={mapPage>=count} onClick={()=>changePage(mapPage+1)} className="min-h-11 flex-1 rounded-full text-sm font-semibold text-white disabled:opacity-40" style={{background:"var(--notebook-green)"}}>{t("Próximo →")}</button></div></footer>
+        <Dialog.Root open={mapZoom} onOpenChange={setMapZoom}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-40 bg-black/70"/><Dialog.Content className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-xl bg-white p-3"><div className="flex items-center justify-between gap-2 pb-2"><Dialog.Title className="text-sm font-semibold">{pageLabel(mapPage)}</Dialog.Title><Dialog.Close className="grid size-10 place-items-center rounded-full border" aria-label={t("Fechar ampliação")}>✕</Dialog.Close></div><Dialog.Description className="sr-only">{t("Imagem em resolução original.")}</Dialog.Description><div key={asset(mapPage)} className="flex-1 overflow-auto"><p className="text-center text-sm" style={{color:"var(--notebook-muted)"}}>{t("A imagem será exibida aqui após o envio do arquivo original.")}</p><img key={asset(mapPage)} src={asset(mapPage)+".jpg"} alt={pageLabel(mapPage)} style={{display:"none",maxWidth:"none",width:"auto",height:"auto",minWidth:"100%"}} onLoad={e=>{e.currentTarget.style.display="block";const p=e.currentTarget.previousElementSibling as HTMLElement|null;if(p)p.style.display="none";}} onError={e=>{const img=e.currentTarget;if(!img.src.endsWith(".png"))img.src=asset(mapPage)+".png";else img.style.display="none";}}/></div></Dialog.Content></Dialog.Portal></Dialog.Root>
         {fluencyModal}
       </main>;
     }
     return <main className="atlas min-h-dvh">
       <header className="text-white shadow-sm" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
         <div className="mx-auto flex max-w-[790px] items-center gap-3 px-4 py-3">
-          <button type="button" aria-label="Voltar" onClick={()=>{filter("");setMapPage(null);navigate("");}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30"><ArrowLeft size={18}/></button>
-          <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold">360 Mapas Falados</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>Os mapas do kit com áudio · Plano Fluência</p></div>
+          <button type="button" aria-label={t("Voltar")} onClick={()=>{filter("");setMapPage(null);navigate("");}} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30"><ArrowLeft size={18}/></button>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-lg font-extrabold">{t("360 Mapas Falados")}</h1><p className="text-xs" style={{color:"var(--notebook-gold)"}}>{t("Os mapas do kit com áudio · Plano Fluência")}</p></div>
           <VoiceSettings/>
         </div>
       </header>
       <div className="mx-auto max-w-[790px] space-y-4 px-4 py-5">
-        <p className="text-sm" style={{color:"var(--notebook-muted)"}}>Explore os materiais do A1 ao C2 e os bônus do Mapa do Inglês.</p>
-        {!unlocked&&<button type="button" onClick={openFluency} className="flex w-full items-center gap-3 rounded-[20px] bg-white p-4 text-left shadow-sm" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><LockKeyhole size={22}/><span><strong className="block text-sm">O áudio é do Plano Fluência</strong><span className="text-xs" style={{color:"var(--notebook-muted)"}}>Conheça os recursos de áudio e prática.</span></span></button>}
-        {unlocked&&<p role="status" className="rounded-xl bg-white p-3 text-xs font-semibold">✓ Plano Fluência ativo</p>}
-        <div><p className="mb-2 text-xs uppercase tracking-wide">Níveis</p><div className="flex flex-wrap gap-2">{levels.map(item=>chip(item[0]))}</div></div>
-        <div><p className="mb-2 text-xs uppercase tracking-wide">Bônus</p><div className="flex gap-2 overflow-x-auto pb-2">{bonuses.map(item=>chip(item[0]))}</div></div>
+        <p className="text-sm" style={{color:"var(--notebook-muted)"}}>{t("Explore os materiais do A1 ao C2 e os bônus do Mapa do Inglês.")}</p>
+        {!unlocked&&<button type="button" onClick={openFluency} className="flex w-full items-center gap-3 rounded-[20px] bg-white p-4 text-left shadow-sm" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><LockKeyhole size={22}/><span><strong className="block text-sm">{t("O áudio é do Plano Fluência")}</strong><span className="text-xs" style={{color:"var(--notebook-muted)"}}>{t("Conheça os recursos de áudio e prática.")}</span></span></button>}
+        {unlocked&&<p role="status" className="rounded-xl bg-white p-3 text-xs font-semibold">{t("✓ Plano Fluência ativo")}</p>}
+        <div><p className="mb-2 text-xs uppercase tracking-wide">{t("Níveis")}</p><div className="flex flex-wrap gap-2">{levels.map(item=>chip(item[0]))}</div></div>
+        <div><p className="mb-2 text-xs uppercase tracking-wide">{t("Bônus")}</p><div className="flex gap-2 overflow-x-auto pb-2">{bonuses.map(item=>chip(item[0]))}</div></div>
         <h2 className="font-display text-xl font-extrabold">{label}</h2>
-        <div className="rounded-xl border border-dashed p-3 text-sm" style={{background:"var(--notebook-tile)",borderColor:"var(--notebook-shadow)"}}>{count} páginas · deslize para carregar mais mapas.</div>
+        <div className="rounded-xl border border-dashed p-3 text-sm" style={{background:"var(--notebook-tile)",borderColor:"var(--notebook-shadow)"}}>{count} {t("páginas · deslize para carregar mais mapas.")}</div>
         <ProgressiveItems key={folder} count={count} batch={12} className={bonus?"grid grid-cols-2 gap-3 sm:grid-cols-4":"grid grid-cols-2 gap-3 sm:grid-cols-3"} renderItem={i=><button type="button" key={folder+i} onClick={()=>changePage(i+1)} className="overflow-hidden rounded-2xl bg-white text-left focus-visible:ring-2" style={{boxShadow:"0 3px 0 var(--notebook-shadow)"}}><div className="relative grid place-items-center" style={{aspectRatio:bonus?"3/4":"4/3",background:"var(--notebook-tile)",color:"var(--notebook-muted)"}}><BookOpen size={27}/><img loading={i<4?"eager":"lazy"} decoding="async" src={asset(i+1)+"-thumb.webp"} alt={pageLabel(i+1)} className="absolute inset-0 h-full w-full object-contain bg-white" style={{visibility:"hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible";}} onError={e=>{e.currentTarget.style.visibility="hidden";}}/></div><div className="flex items-center justify-between gap-1 px-3 py-2 text-xs"><span>{pageLabel(i+1)}</span><Volume2 size={12}/></div></button>}/>
       </div>
       {fluencyModal}
@@ -1057,27 +1069,27 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
   }
   if (chatActive) {
     const greetings = [
-      "Oi! Eu sou Alfred, seu professor de inglês. Que bom te ver por aqui. Bora praticar um pouco?",
-      answers[0]==="Estou começando" ? "Como você está começando, vou traduzir tudo e usar frases bem curtas." :
-        answers[0]==="Entendo, mas não falo" ? "Vamos praticar frases simples para você ganhar confiança na hora de falar." :
-        "Vou adaptar as perguntas ao seu nível e ajudar você a falar com mais naturalidade.",
-      answers[1]==="Trabalho" ? "Vou puxar os exemplos para reunião, e-mail e conversa de trabalho." :
-        answers[1]==="Viagem" || answers[1]==="Morar fora" ? "Vamos usar situações de viagem e do dia a dia para praticar." :
-        "Vou usar exemplos ligados ao seu objetivo de estudo.",
-      "Por onde você quer começar?"
+      t("Oi! Eu sou Alfred, seu professor de inglês. Que bom te ver por aqui. Bora praticar um pouco?"),
+      answers[0]==="Estou começando" ? t("Como você está começando, vou traduzir tudo e usar frases bem curtas.") :
+        answers[0]==="Entendo, mas não falo" ? t("Vamos praticar frases simples para você ganhar confiança na hora de falar.") :
+        t("Vou adaptar as perguntas ao seu nível e ajudar você a falar com mais naturalidade."),
+      answers[1]==="Trabalho" ? t("Vou puxar os exemplos para reunião, e-mail e conversa de trabalho.") :
+        answers[1]==="Viagem" || answers[1]==="Morar fora" ? t("Vamos usar situações de viagem e do dia a dia para praticar.") :
+        t("Vou usar exemplos ligados ao seu objetivo de estudo."),
+      t("Por onde você quer começar?")
     ];
-    const suggestions = ["Presente simples: sua rotina","Falando da família","Can e can't: o que você consegue","Se apresentar em inglês"];
+    const suggestions = [t("Presente simples: sua rotina"),t("Falando da família"),t("Can e can't: o que você consegue"),t("Se apresentar em inglês")];
     const revealing = replyVisible<replyParts.length;
     const typing = introVisible<4 || pending || revealing;
     const bubble = (content:string, user:boolean, key:string) => <div key={key} className={`w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[14px] leading-relaxed shadow-sm ${user?"self-end rounded-br-sm":"self-start rounded-bl-sm"}`} style={{background:user?"var(--notebook-green)":"var(--notebook-white)",color:user?"var(--notebook-white)":"var(--notebook-ink)",overflowWrap:"anywhere"}}>{content}</div>;
     return <main className="atlas teacher-chat flex h-dvh min-h-0 flex-col overflow-hidden !pb-0">
       <header className="shrink-0 text-white shadow-md" style={{background:"linear-gradient(180deg,var(--notebook-green),var(--notebook-green-dark))"}}>
         <div className="mx-auto flex min-h-14 max-w-[900px] items-center gap-2 px-3 py-2">
-          <button type="button" aria-label="Voltar ao início" onClick={()=>navigate("")} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
-          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">Alfred, seu professor</h1><p className="text-[10px] leading-tight sm:text-xs" style={{color:"var(--notebook-gold)"}}>Explica em português, corrige com jeito</p></div>
-          <button type="button" disabled={pending} onClick={()=>{answer([]);resetChat();}} className="shrink-0 rounded-full bg-white px-3 py-2 text-[11px] font-semibold" style={{color:"var(--notebook-ink)"}}>Editar meu perfil</button>
+          <button type="button" aria-label={t("Voltar ao início")} onClick={()=>navigate("")} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><ArrowLeft size={18}/></button>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-base font-extrabold leading-tight">{t("Alfred, seu professor")}</h1><p className="text-[10px] leading-tight sm:text-xs" style={{color:"var(--notebook-gold)"}}>{t("Explica em português, corrige com jeito")}</p></div>
+          <button type="button" disabled={pending} onClick={()=>{answer([]);resetChat();}} className="shrink-0 rounded-full bg-white px-3 py-2 text-[11px] font-semibold" style={{color:"var(--notebook-ink)"}}>{t("Editar meu perfil")}</button>
           <VoiceSettings className="grid size-9 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10" size={16}/>
-          <button type="button" aria-label="Nova conversa" disabled={pending} onClick={resetChat} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><RotateCcw size={16}/></button>
+          <button type="button" aria-label={t("Nova conversa")} disabled={pending} onClick={resetChat} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10"><RotateCcw size={16}/></button>
         </div>
       </header>
       <div ref={chatScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -1086,19 +1098,19 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
           {introVisible===4 && messages.length===0 && !pending && <div className="flex flex-wrap gap-2">{suggestions.map(topic=><button key={topic} type="button" onClick={()=>void send(topic)} className="rounded-full px-3 py-2 text-left text-xs font-semibold" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>{topic}</button>)}</div>}
           {messages.flatMap((message,i)=>message.role==="user"?[bubble(message.content,true,"user"+i)]:splitReply(message.content).slice(0,i===messages.length-1?replyVisible:undefined).map((part,j)=>bubble(part,false,"reply"+i+"-"+j)))}
           {pendingText && bubble(pendingText,true,"pending-user")}
-          {typing && <div role="status" aria-label="Alfred está digitando" className="flex w-fit items-center gap-1.5 self-start rounded-2xl bg-white px-4 py-4 shadow-sm">{[0,1,2].map(i=><span key={i} className="size-2 rounded-full motion-safe:animate-bounce" style={{background:"var(--notebook-muted)",animationDelay:i*150+"ms"}}/>)}</div>}
-          {error && <p role="alert" className="rounded-xl border bg-white p-3 text-xs">{error}</p>}
+          {typing && <div role="status" aria-label={t("Alfred está digitando")} className="flex w-fit items-center gap-1.5 self-start rounded-2xl bg-white px-4 py-4 shadow-sm">{[0,1,2].map(i=><span key={i} className="size-2 rounded-full motion-safe:animate-bounce" style={{background:"var(--notebook-muted)",animationDelay:i*150+"ms"}}/>)}</div>}
+          {error && <p role="alert" className="rounded-xl border bg-white p-3 text-xs">{t(error)}</p>}
         </div>
       </div>
       <footer className="shrink-0 border-t" style={{borderColor:"var(--notebook-line)",background:"var(--notebook-paper)",paddingBottom:"env(safe-area-inset-bottom)"}}>
         <div className="mx-auto max-w-[900px] px-3 py-2">
-          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><p>O Google Gemini processa sua mensagem e suas preferências de estudo para responder.</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">Concluir</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">Aula guiada</button></div></div>}
-          <button type="button" onClick={beginVoice} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>{unlocked?(recording?"🎙 Ouvindo…":"🎙 Converse por voz · Plano ativo"):"🎙 Converse por voz · 🔒 Plano Fluência"}</button>
+          {chatMenu && <div className="mb-2 space-y-2 rounded-xl bg-white p-3 text-xs"><LanguagePicker/><p>{t("O Google Gemini processa sua mensagem e suas preferências de estudo para responder.")}</p><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setChatMenu(false)} className="rounded-lg border px-3 py-2">{t("Concluir")}</button><button type="button" onClick={()=>{setChatMenu(false);showLesson(true);}} className="rounded-lg border px-3 py-2">{t("Aula guiada")}</button></div></div>}
+          <button type="button" onClick={beginVoice} className="mb-2 rounded-full px-3 py-1.5 text-[11px]" style={{background:"var(--notebook-tile)",color:"var(--notebook-green-dark)"}}>{unlocked?(recording?t("🎙 Ouvindo…"):t("🎙 Converse por voz · Plano ativo")):t("🎙 Converse por voz · 🔒 Plano Fluência")}</button>
           <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
-            <button type="button" aria-label="Opções do professor" aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
-            <textarea rows={1} aria-label="Mensagem" placeholder="Escreva em inglês ou em português..." maxLength={5000} disabled={pending} value={draft} onChange={e=>write(e.target.value)} className="min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border bg-white px-4 py-3 text-base leading-tight" />
-            <button type="button" aria-label={recording?"Parar microfone":"Conversa por voz, Plano Fluência"} onClick={beginVoice} className="relative grid size-10 shrink-0 place-items-center"><Mic size={19}/>{!unlocked&&<LockKeyhole size={10} className="absolute right-0 top-0"/>}</button>
-            <button type="submit" aria-label="Enviar mensagem" disabled={pending || revealing || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{background:"var(--notebook-green)"}}><ArrowRight size={20}/></button>
+            <button type="button" aria-label={t("Opções do professor")} aria-expanded={chatMenu} onClick={()=>setChatMenu(v=>!v)} className="grid size-10 shrink-0 place-items-center rounded-full" style={{background:"var(--notebook-tile)"}}><Plus size={18}/></button>
+            <textarea rows={1} aria-label={t("Mensagem")} placeholder={t("Escreva em inglês ou em português...")} maxLength={5000} disabled={pending} value={draft} onChange={e=>write(e.target.value)} className="min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border bg-white px-4 py-3 text-base leading-tight" />
+            <button type="button" aria-label={recording?t("Parar microfone"):t("Conversa por voz, Plano Fluência")} onClick={beginVoice} className="relative grid size-10 shrink-0 place-items-center"><Mic size={19}/>{!unlocked&&<LockKeyhole size={10} className="absolute right-0 top-0"/>}</button>
+            <button type="submit" aria-label={t("Enviar mensagem")} disabled={pending || revealing || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{background:"var(--notebook-green)"}}><ArrowRight size={20}/></button>
           </form>
         </div>
       </footer>
@@ -1110,52 +1122,53 @@ function StudyContent({studentName,onLeave}:{studentName:string;onLeave:()=>void
       <div className="notebook-binding" aria-hidden="true">{Array.from({length:80},(_,i)=><span key={i}/>)}</div>
       <div className="notebook-header-inner">
         <div className="notebook-top">
-          <button className="notebook-brand" onClick={()=>navigate("")} aria-label="Mapa do Inglês, início">
+          <button className="notebook-brand" onClick={()=>navigate("")} aria-label={t("Mapa do Inglês, início")}>
             <span className="notebook-logo"><GraduationCap size={23}/></span>
-            <span><strong>Professor com IA</strong><small>Mapa do Inglês</small></span>
+            <span><strong>{t("Professor com IA")}</strong><small>{t("Mapa do Inglês")}</small></span>
           </button>
           <div className="notebook-actions">
             <VoiceSettings className=""/>
-            <button type="button" aria-label={section?"Voltar ao início":"Guia de uso"} onClick={()=>navigate(section?"":"Guia de Uso")}>{section?<ArrowLeft size={18}/>:<CircleHelp size={18}/>}</button>
+            <button type="button" aria-label={section?t("Voltar ao início"):t("Guia de uso")} onClick={()=>navigate(section?"":t("Guia de Uso"))}>{section?<ArrowLeft size={18}/>:<CircleHelp size={18}/>}</button>
           </div>
         </div>
-        <h1>{section || ("Olá, "+studentName.split(/\s+/)[0]+"!")}</h1>
-        <p>{section?"Seu espaço de estudos · Mapa do Inglês":"Seu professor está pronto. Vamos começar?"}</p>
+        <h1>{t(section) || (t("Olá, ")+studentName.split(/\s+/)[0]+"!")}</h1>
+        <p>{section?t("Seu espaço de estudos · Mapa do Inglês"):t("Seu professor está pronto. Vamos começar?")}</p>
       </div>
     </header>
     {!section && <div className="notebook-home">
+      <LanguagePicker/>
       <div className="notebook-grid">{sections.map(({title,detail,icon:Icon,premium})=>
         <button type="button" className="notebook-card" key={title} onClick={()=>{if(title==="O Professor")showLesson(false);if(title==="360 Mapas Falados"){filter("");setMapPage(null);}navigate(title);}}>
           <span className="notebook-icon"><Icon size={21} strokeWidth={1.9}/></span>
-          <strong>{title}</strong>
-          {premium && <span className="notebook-plan">{unlocked?<Check size={11}/>:<LockKeyhole size={11}/>} {unlocked?"Plano ativo":"Plano Fluência"}</span>}
-          <span className="notebook-description">{detail}</span>
+          <strong>{t(title)}</strong>
+          {premium && <span className="notebook-plan">{unlocked?<Check size={11}/>:<LockKeyhole size={11}/>} {unlocked?t("Plano ativo"):t("Plano Fluência")}</span>}
+          <span className="notebook-description">{t(detail)}</span>
         </button>)}</div>
       <div className="notebook-progress">
         <span className="notebook-check"><Check size={17}/></span>
-        <p>{answers.length===0?"Você ainda não falou com o professor. Na primeira vez ele faz 4 perguntas rápidas.":answers.length<4?"Seu perfil de estudo está em andamento. Continue as perguntas com o professor.":step===3?"Apresentações concluídas. Continue praticando com o professor!":`Seu perfil está pronto. Apresentações: ${step} de 3 exercícios concluídos.`}</p>
+        <p>{answers.length===0?t("Você ainda não falou com o professor. Na primeira vez ele faz 4 perguntas rápidas."):answers.length<4?t("Seu perfil de estudo está em andamento. Continue as perguntas com o professor."):step===3?t("Apresentações concluídas. Continue praticando com o professor!"):es ? `Tu perfil está listo. Presentaciones: ${step} de 3 ejercicios completados.` : `Seu perfil está pronto. Apresentações: ${step} de 3 exercícios concluídos.`}</p>
       </div>
       <section className="notebook-backup">
-        <strong>Seu progresso fica salvo neste aparelho</strong>
-        <p>Se for trocar de celular ou limpar o navegador, baixe um backup do perfil e dos exercícios antes.</p>
+        <strong>{t("Seu progresso fica salvo neste aparelho")}</strong>
+        <p>{t("Se for trocar de celular ou limpar o navegador, baixe um backup do perfil e dos exercícios antes.")}</p>
         <div className="notebook-backup-actions">
-          <button type="button" onClick={downloadBackup}>Baixar backup</button>
-          <button type="button" onClick={()=>backupInput.current?.click()}>Restaurar backup</button>
-          <button type="button" onClick={onLeave}>Trocar nome</button>
+          <button type="button" onClick={downloadBackup}>{t("Baixar backup")}</button>
+          <button type="button" onClick={()=>backupInput.current?.click()}>{t("Restaurar backup")}</button>
+          <button type="button" onClick={onLeave}>{t("Trocar nome")}</button>
           <input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void restoreBackup(file);}}/>
         </div>
-        {backupNotice && <p role="status">{backupNotice}</p>}
+        {backupNotice && <p role="status">{t(backupNotice)}</p>}
       </section>
     </div>}
     {section && <div className="notebook-content">
-    {premium && <section className="space-y-4 rounded-2xl border p-6"><LockKeyhole/><h2 className="text-xl font-bold">Plano Fluência</h2><p>Inclui conversa por voz e as duas bibliotecas de mapas falados. {unlocked?"Plano ativo.":"Ative com sua chave de compra."}</p></section>}
+    {premium && <section className="space-y-4 rounded-2xl border p-6"><LockKeyhole/><h2 className="text-xl font-bold">{t("Plano Fluência")}</h2><p>{t("Inclui conversa por voz e as duas bibliotecas de mapas falados.")} {unlocked?t("Plano ativo."):t("Ative com sua chave de compra.")}</p></section>}
     {section === "O Professor" && <section className="space-y-4">{question ? <>
-      <p className="atlas-kicker">Seu perfil · {answers.length + 1} de 4</p><progress aria-label="Perfil" value={answers.length+1} max={4}/><h2 className="text-2xl font-semibold">{question[0]}</h2>
-      <div className="flex flex-wrap gap-3">{question.slice(1).map(choice => <button className={button} key={choice} onClick={() => answer([...answers, choice])}>{choice}</button>)}</div>
+      <p className="atlas-kicker">{t("Seu perfil ·")} {answers.length + 1} de 4</p><progress aria-label="Perfil" value={answers.length+1} max={4}/><h2 className="text-2xl font-semibold">{t(question[0])}</h2>
+      <div className="flex flex-wrap gap-3">{question.slice(1).map(choice => <button className={button} key={t(choice)} onClick={() => answer([...answers, choice])}>{t(choice)}</button>)}</div>
       {answers.length > 0 && <button className={button} onClick={() => answer(answers.slice(0,-1))}>Anterior</button>}
-    </> : <><p>{answers.join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
-      <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>Aula guiada</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>Perguntar à IA</button></div>{lesson ? <div className="atlas-work"><small>APRESENTAÇÕES · A1</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>Exemplo · {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>Sua resposta em inglês<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>Conferir resposta</button></form><p role="status">{hint || "Exercício "+(step+1)+" de 3"}</p></> : <><h2>Apresentação concluída</h2><p>Você praticou nome, origem e preferências.</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>Praticar novamente</button></>}</div> : <><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?"Você":"Professor"}</b> · {message.content}</p>)}</div><label className="block">Sua pergunta<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
-      <p className="text-sm">O Google Gemini processa sua mensagem e suas preferências de estudo para responder.</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?"Respondendo…":"Enviar mensagem"}</button><p role="status">{error}</p>
+    </> : <><p>{answers.map(t).join(" · ")}</p><button className={button} onClick={() => answer([])}>Editar perfil</button>
+      <div className="flex flex-wrap gap-2"><button className={button} aria-pressed={lesson} onClick={()=>showLesson(true)}>{t("Aula guiada")}</button><button className={button} aria-pressed={!lesson} onClick={()=>showLesson(false)}>{t("Perguntar à IA")}</button></div>{lesson ? <div className="atlas-work"><small>{t("APRESENTAÇÕES · A1")}</small>{step<3 ? <><h2>{exercises[step]!.text}</h2><p>{t("Exemplo ·")} {exercises[step]!.example}</p><form onSubmit={e=>{e.preventDefault();checkPractice()}}><label>{t("Sua resposta em inglês")}<input autoComplete="off" value={attempt} onChange={e=>setAttempt(e.target.value)}/></label><button disabled={!attempt.trim()}>{t("Conferir resposta")}</button></form><p role="status">{hint || t("Exercício ")+(step+1)+" de 3"}</p></> : <><h2>{t("Apresentação concluída")}</h2><p>{t("Você praticou nome, origem e preferências.")}</p><button className={button} onClick={()=>{setStep(0);setHint("");}}>{t("Praticar novamente")}</button></>}</div> : <><div aria-live="polite">{messages.map((message,i)=><p key={i} className="my-3 whitespace-pre-wrap"><b>{message.role==="user"?t("Você"):t("Professor")}</b> · {message.content}</p>)}</div><label className="block">{t("Sua pergunta")}<textarea maxLength={5000} disabled={pending} className="mt-2 block w-full rounded-xl border p-4" value={draft} onChange={e => write(e.target.value)}/></label>
+      <p className="text-sm">{t("O Google Gemini processa sua mensagem e suas preferências de estudo para responder.")}</p><button className={button} disabled={pending || !draft.trim()} onClick={()=>void send()}>{pending?t("Respondendo…"):t("Enviar mensagem")}</button><p role="status">{t(error)}</p>
       <button className={button} onClick={beginVoice}>{unlocked?"Conversar por voz":"🔒 Conversar por voz"}</button></>}</>}</section>}
 
     </div>}
