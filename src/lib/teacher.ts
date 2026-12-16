@@ -23,17 +23,18 @@ export const askTeacher = createServerFn({method:"POST"}).inputValidator(input).
     // Keep only the conversation provided for this request. Do not create stored interactions.
     const turns = data.messages[0]?.role === "assistant" ? data.messages.slice(1) : data.messages;
     if (turns.at(-1)?.role !== "user") return unavailable("INPUT");
-    const inputTurns = turns.map(message => ({
-      role: message.role === "assistant" ? "model" : "user",
-      content: [{type: "text", text: message.content}],
-    }));
+    // Use the same text interface for every turn without persisting conversation IDs at Google.
+    const latest = turns[turns.length - 1]!.content;
+    const history = turns.slice(0, -1).map(({role, content}) => ({role, content}));
+    const prompt = history.length === 0 ? latest : JSON.stringify({history, latest});
     let response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST", signal, headers,
       body: JSON.stringify({
         model: "models/gemini-3.5-flash-lite",
         store: false,
-        system_instruction: instruction,
-        input: turns.length === 1 ? turns[0]!.content : inputTurns,
+        system_instruction: history.length === 0 ? instruction : instruction +
+          "\nA entrada é um objeto JSON. history contém a conversa anterior, com assistant representando suas respostas e user o aluno. Use o histórico apenas como contexto. Responda à mensagem atual do aluno em latest. Mantenha o idioma definido e não mencione o JSON.",
+        input: prompt,
         generation_config: {max_output_tokens: 650, thinking_level: "minimal"},
       }),
     });
